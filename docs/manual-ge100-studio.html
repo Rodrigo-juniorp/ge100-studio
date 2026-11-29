@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>GE100 Studio — Manual completo de uso</title>
+<style>
+  :root {
+    --ink: #1a1d24;
+    --muted: #4b5260;
+    --accent: #ff9f1c;
+    --blue: #3d8bff;
+    --good: #1f8a5c;
+    --warn: #b87a00;
+    --bg: #ffffff;
+    --panel: #f4f5f7;
+    --line: #d6d9df;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Calibri", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page { size: A4; margin: 18mm 16mm; }
+  @media print {
+    .no-print { display: none !important; }
+    a { color: var(--ink); text-decoration: none; }
+    h1, h2, h3 { page-break-after: avoid; }
+    table, figure, .card { page-break-inside: avoid; }
+    .page-break { page-break-before: always; }
+  }
+  .cover {
+    min-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 4rem 2rem;
+    background: linear-gradient(135deg, #0e1117 0%, #1a2030 100%);
+    color: #eef1f6;
+    border-radius: 14px;
+    margin-bottom: 2rem;
+  }
+  .cover .kicker { font-size: 11pt; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .cover h1 { font-size: 34pt; line-height: 1.05; margin: .4rem 0 1rem; }
+  .cover p { font-size: 13pt; max-width: 460px; color: #c9ced8; }
+  .cover .meta { margin-top: 2rem; font-size: 9.5pt; color: #9aa3b2; }
+  .cover .meta span { display: block; margin: .15rem 0; }
+  .toc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.4rem; margin: 1.5rem 0 2rem; }
+  .toc h2 { margin-top: 0; font-size: 13pt; }
+  .toc ol { columns: 2; column-gap: 2rem; font-size: 9.5pt; }
+  .toc li { margin: .2rem 0; }
+  h1.section { font-size: 20pt; color: #0e1117; border-bottom: 3px solid var(--accent); padding-bottom: .3rem; margin: 2rem 0 1rem; }
+  h2 { font-size: 14pt; color: #0e1117; margin: 1.4rem 0 .6rem; }
+  h3 { font-size: 11.5pt; color: var(--blue); margin: 1rem 0 .4rem; }
+  p { margin: .5rem 0; }
+  ul, ol { margin: .4rem 0 .8rem 1.4rem; }
+  li { margin: .25rem 0; }
+  code, kbd {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9pt;
+    background: #eef0f4;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: .05rem .35rem;
+  }
+  kbd { background: #fff; box-shadow: 0 1px 0 #b8bcc4; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; margin: .7rem 0; }
+  .card.good { border-left: 4px solid var(--good); }
+  .card.warn { border-left: 4px solid var(--warn); background: #fff7e6; }
+  .card.info { border-left: 4px solid var(--blue); }
+  .card.danger { border-left: 4px solid #c0392b; background: #fdecea; }
+  table { width: 100%; border-collapse: collapse; margin: .7rem 0; font-size: 9.5pt; }
+  th, td { border: 1px solid var(--line); padding: .4rem .6rem; vertical-align: top; }
+  th { background: #e8eaef; font-weight: 700; text-align: left; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .badge { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; background: #ffe8c6; color: #8a5a00; }
+  .steps { counter-reset: step; list-style: none; padding-left: 0; }
+  .steps li { counter-increment: step; margin: .5rem 0; padding-left: 2.2rem; position: relative; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: .05rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.5rem; }
+  .kbd-row { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0; }
+  .footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 8.5pt; color: var(--muted); text-align: center; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media print { .two-col { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- CAPA -->
+<section class="cover">
+  <div class="kicker">Manual completo de uso</div>
+  <h1>GE100 Studio</h1>
+  <p>Agente de áudio, laboratório de presets e console de engenharia reversa para o pedal Mooer GE100 clássico — tudo no navegador, sem instalar nada.</p>
+  <div class="meta">
+    <span><strong>Versão do app:</strong> biblioteca de presets, comparação A/B, Modo Programação, 13 templates</span>
+    <span><strong>Site:</strong> https://rodrigo-juniorp.github.io/ge100-studio/</span>
+    <span><strong>Repositório:</strong> https://github.com/Rodrigo-juniorp/ge100-studio</span>
+    <span><strong>Última atualização:</strong> novembro de 2026</span>
+  </div>
+</section>
+
+<!-- SUMÁRIO -->
+<nav class="toc">
+  <h2>Sumário</h2>
+  <ol>
+    <li>O que é o GE100 Studio</li>
+    <li>Como acessar</li>
+    <li>Visão geral das abas</li>
+    <li>Preset Lab — montar presets</li>
+    <li>Modo Programação — gravar no pedal</li>
+    <li>Biblioteca de presets</li>
+    <li>Comparar A/B</li>
+    <li>Tone Scope — analisar áudio</li>
+    <li>Hardware Lab — console UART</li>
+    <li>Guia — segurança e limitações</li>
+    <li>Fluxo recomendado do zero ao pedal</li>
+    <li>Problemas comuns (FAQ)</li>
+    <li>Segurança — o que pode inutilizar o pedal</li>
+    <li>Glossário rápido</li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<h1 class="section" id="o-que-e">1. O que é o GE100 Studio</h1>
+<p>O GE100 Studio é um <strong>aplicativo web</strong> (HTML/CSS/JavaScript puro, sem instalação) criado para donos do pedal <strong>Mooer GE100 clássico</strong> (2015). Ele cobre três frentes:</p>
+<ol>
+  <li><strong>Agente de áudio</strong> — captura o sinal do pedal pelo line-in do PC, analisa FFT, métricas e diagnóstico por bandas.</li>
+  <li><strong>Criação de efeitos/presets</strong> — monta a cadeia de 8 módulos (FX, DS, AMP, NS, EQ, MOD, DLY, REV) com 66 tipos de efeito, gera receita passo a passo e guia a programação no pedal.</li>
+  <li><strong>Engenharia reversa de hardware</strong> — console UART via Web Serial para recon do MCU, memória e protocolo (apenas para quem abrir o pedal).</li>
+</ol>
+<div class="card info">
+  <strong>Importante:</strong> o GE100 clássico <strong>não tem USB, MIDI, Bluetooth nem DFU</strong>. Por isso o app <strong>não envia dados para o pedal</strong>. Ele gera a receita e guia você a digitar nos botões do próprio pedal. O app é passivo e seguro.
+</div>
+
+<!-- 2 -->
+<h1 class="section" id="acesso">2. Como acessar</h1>
+<div class="two-col">
+  <div class="card">
+    <h3>Online (GitHub Pages)</h3>
+    <p><a href="https://rodrigo-juniorp.github.io/ge100-studio/">https://rodrigo-juniorp.github.io/ge100-studio/</a></p>
+    <p>Não precisa instalar nada. Funciona em Chrome e Edge (Web Serial e captura de áudio exigem navegador Chromium).</p>
+  </div>
+  <div class="card">
+    <h3>Local (no seu PC)</h3>
+    <p>Na pasta do projeto, rode:</p>
+    <p><code>node server.js</code></p>
+    <p>Depois abra <code>http://localhost:5173</code>. Requer Node.js instalado.</p>
+  </div>
+</div>
+<div class="card warn">
+  <strong>Web Serial (Hardware Lab)</strong> só funciona em <strong>HTTPS</strong> ou <code>localhost</code>, e exige Chrome/Edge. Firefox e Safari não suportam.
+</div>
+
+<!-- 3 -->
+<h1 class="section" id="abas">3. Visão geral das abas</h1>
+<table>
+  <tr><th>Aba</th><th>Para que serve</th><th>Atalho mental</th></tr>
+  <tr><td><strong>Preset Lab</strong></td><td>Montar e editar a cadeia de efeitos, gerar receita, guiar a programação no pedal, biblioteca e A/B.</td><td>"O que eu quero tocar"</td></tr>
+  <tr><td><strong>Tone Scope</strong></td><td>Capturar o sinal do line-in, analisar FFT, métricas e diagnóstico por bandas.</td><td>"Como está soando"</td></tr>
+  <tr><td><strong>Hardware Lab</strong></td><td>Console serial (texto/hex) para recon do MCU via UART.</td><td>"Abrir o pedal" (avançado)</td></tr>
+  <tr><td><strong>Guia</strong></td><td>Limitações, ligação física, line-in e avisos de segurança.</td><td>"Ler antes de mexer"</td></tr>
+</table>
+
+<!-- 4 -->
+<h1 class="section page-break" id="preset-lab">4. Preset Lab — montar presets</h1>
+<p>É a aba principal. Aqui você monta a cadeia de 8 módulos na ordem real do pedal:</p>
+<p><strong>FX → DS → AMP → NS → EQ → MOD → DLY → REV</strong></p>
+
+<h3>4.1 Templates prontos (13)</h3>
+<p>Clique num template para carregar uma cadeia inteira. Disponíveis: Clean, Blues, Rock, Metal, Lead, Ambient, Punk, Gospel, Djent, Surf, Funk, Country, Acoustic.</p>
+
+<h3>4.2 Editar módulo por módulo</h3>
+<ul>
+  <li><strong>Tipo:</strong> dropdown com os tipos de efeito do módulo (ex.: AMP tem Jazz Clean, USA Black, British 800, Bassman, F.Clean, Acoustic A).</li>
+  <li><strong>Parâmetros:</strong> sliders de 0 a 100 (Gain, Tone, Level, Low, High, Rate, Depth, Time, Feedback, Decay, Volume, Attack, Sustain, Threshold, e as 3 bandas do EQ: 160 Hz, 800 Hz, 3.2 kHz).</li>
+  <li><strong>Ligar/desligar:</strong> switch no canto do módulo. Módulo desligado aparece com fundo apagado e não entra na receita.</li>
+</ul>
+
+<h3>4.3 Metadados do preset</h3>
+<ul>
+  <li><strong>Nome:</strong> até 12 caracteres, maiúsculo (ex.: METAL, PUNK, GOSPEL).</li>
+  <li><strong>Slot:</strong> U01 a U80 (presets de usuário do GE100).</li>
+  <li><strong>Pedal EXP:</strong> alvo do pedal de expressão — VOLUME, GAIN, MOD (depth), REVERB (decay), OCTAVE UP ou OCTAVE DOWN.</li>
+</ul>
+
+<h3>4.4 Receita e ações</h3>
+<table>
+  <tr><th>Botão</th><th>O que faz</th></tr>
+  <tr><td><strong>Gerar receita</strong></td><td>Mostra a receita passo a passo no painel da direita (cadeia + parâmetros + instruções de gravação).</td></tr>
+  <tr><td><strong>Modo programação</strong></td><td>Abre o guia modal módulo por módulo (ver seção 5).</td></tr>
+  <tr><td><strong>Copiar receita</strong></td><td>Copia a receita em texto puro para a área de transferência (útil para levar no celular).</td></tr>
+  <tr><td><strong>Salvar JSON</strong></td><td>Baixa o preset atual como arquivo .json.</td></tr>
+  <tr><td><strong>Carregar JSON</strong></td><td>Importa um preset de um arquivo .json.</td></tr>
+  <tr><td><strong>Imprimir</strong></td><td>Imprime a receita (layout otimizado para papel).</td></tr>
+  <tr><td><strong>Biblioteca</strong></td><td>Abre a biblioteca de presets salvos no navegador.</td></tr>
+  <tr><td><strong>A/B</strong></td><td>Abre a comparação entre duas versões do preset.</td></tr>
+</table>
+<div class="card info">
+  O preset atual é salvo automaticamente no <code>localStorage</code> do navegador. Se fechar a aba e voltar, ele estará lá.
+</div>
+
+<!-- 5 -->
+<h1 class="section" id="modo-programacao">5. Modo Programação — gravar no pedal</h1>
+<p>É o recurso que transforma o preset em um <strong>checklist guiado</strong> para você programar no próprio pedal. Funciona assim:</p>
+<ol class="steps">
+  <li>Clique em <strong>Modo programação</strong> no Preset Lab.</li>
+  <li>O modal abre na primeira etapa (FX). A barra de progresso mostra 0/9.</li>
+  <li>Para cada módulo, o guia mostra: até qual posição girar o <kbd>MODE</kbd>, qual tipo selecionar no <kbd>VALUE</kbd>, os parâmetros com valores e se o módulo deve ficar <strong>aceso ou apagado</strong> (confira o LED).</li>
+  <li>Clique em <strong>Concluir e avançar</strong> para marcar a etapa e ir para a próxima.</li>
+  <li>Use <strong>Anterior</strong> para voltar. Setas do teclado (<kbd>←</kbd> <kbd>→</kbd>) e <kbd>Esc</kbd> fecham.</li>
+  <li>A última etapa é <strong>SAVE</strong>: guia o <kbd>SAVE</kbd>, edição do nome, escolha do slot e alvo do pedal de expressão.</li>
+  <li>Ao concluir, aparece "Preset pronto! Agora grave no slot Uxx."</li>
+</ol>
+<div class="card good">
+  <strong>Checkpoints salvos:</strong> o progresso fica no navegador vinculado ao preset atual. Se você mudar a cadeia, o checklist recomeça automaticamente (a assinatura do preset muda).
+</div>
+<div class="card warn">
+  <strong>Dica:</strong> use <strong>Copiar receita</strong> antes de começar e cole no celular. Assim você programa o pedal com o guia na tela do PC e a receita no bolso.
+</div>
+
+<!-- 6 -->
+<h1 class="section" id="biblioteca">6. Biblioteca de presets</h1>
+<p>Guarda vários presets no navegador, com busca, carregar, duplicar e excluir. Ideal para não depender de arquivos JSON soltos.</p>
+<h3>6.1 Ações</h3>
+<table>
+  <tr><th>Botão</th><th>O que faz</th></tr>
+  <tr><td><strong>Salvar preset atual</strong></td><td>Adiciona o preset atual. Se já existir um com mesmo nome + slot, atualiza.</td></tr>
+  <tr><td><strong>Carregar</strong></td><td>Carrega o preset na área de edição (fecha o modal).</td></tr>
+  <tr><td><strong>Duplicar</strong></td><td>Cria uma cópia com nome "X COPIA".</td></tr>
+  <tr><td><strong>Excluir</strong></td><td>Remove (pede confirmação).</td></tr>
+  <tr><td><strong>Importar</strong></td><td>Lê um .json (preset único ou backup da biblioteca) e adiciona.</td></tr>
+  <tr><td><strong>Exportar tudo</strong></td><td>Baixa um backup completo em JSON (<code>ge100-biblioteca.json</code>).</td></tr>
+</table>
+<h3>6.2 Busca</h3>
+<p>O campo de busca filtra por nome, slot ou tipo de efeito (ex.: digite "Compressor" para ver todos os presets que usam compressor).</p>
+<div class="card info">
+  A biblioteca fica no <code>localStorage</code> do navegador. Para não perder seus presets, use <strong>Exportar tudo</strong> periodicamente e guarde o arquivo.
+</div>
+
+<!-- 7 -->
+<h1 class="section" id="ab">7. Comparar A/B</h1>
+<p>Captura duas versões do preset e mostra as diferenças lado a lado, por módulo e por parâmetro. Ideal para testar variações (ex.: ganho 30 vs 45).</p>
+<ol class="steps">
+  <li>Monte a versão A e clique em <strong>Capturar atual em A</strong>.</li>
+  <li>Mude os parâmetros (ou troque de template) e clique em <strong>Capturar atual em B</strong>.</li>
+  <li>A tabela mostra módulo, tipo, ligado/desligado e cada parâmetro, com as diferenças destacadas em amarelo.</li>
+  <li>Marque <strong>Só diferenças</strong> para esconder o que é igual.</li>
+  <li>Use <strong>Trocar A ↔ B</strong> para inverter.</li>
+  <li>Clique em <strong>Carregar A</strong> ou <strong>Carregar B</strong> para trazer uma versão de volta ao editor.</li>
+</ol>
+<div class="card good">
+  A e B também ficam salvos no navegador. Você pode fechar e voltar depois.
+</div>
+
+<!-- 8 -->
+<h1 class="section page-break" id="tone-scope">8. Tone Scope — analisar áudio</h1>
+<p>Captura o sinal do pedal pelo <strong>line-in</strong> do PC e analisa em tempo real.</p>
+<h3>8.1 Controles</h3>
+<ul>
+  <li><strong>Dispositivo:</strong> selecione a entrada de áudio (line-in). Se não aparecer, instale o driver do codec (Realtek ALC887) ou use uma placa USB com line-in.</li>
+  <li><strong>Iniciar/Parar captura:</strong> liga o analisador.</li>
+  <li><strong>Gravar 5 s:</strong> grava um trecho e permite reproduzir.</li>
+  <li><strong>Sinais de teste:</strong> gera 1 kHz (seno), ruído branco, sweep e silêncio para calibrar.</li>
+</ul>
+<h3>8.2 O que é mostrado</h3>
+<ul>
+  <li><strong>FFT:</strong> espectro de 20 Hz a 20 kHz.</li>
+  <li><strong>Métricas:</strong> RMS, pico, clipping (quantas amostras saturaram), centroide espectral, nível de ruído, crest factor.</li>
+  <li><strong>Diagnóstico por bandas:</strong> graves/médios/agudos com leitura textual (ex.: "muito brilho", "pouco grave").</li>
+</ul>
+<div class="card warn">
+  <strong>Requisito:</strong> a entrada azul da placa-mãe é line-in analógico. O driver genérico da Microsoft do Realtek ALC887 expõe apenas "Microphone". Para usar o line-in, instale o driver oficial da Realtek ou use uma interface USB com entrada line-in.
+</div>
+
+<!-- 9 -->
+<h1 class="section" id="hardware-lab">9. Hardware Lab — console UART</h1>
+<p>Console serial via <strong>Web Serial</strong> para quem for fazer engenharia reversa no GE100 (abrir o pedal). <strong>Uso avançado — leia a seção 13 antes.</strong></p>
+<h3>9.1 Controles</h3>
+<ul>
+  <li><strong>Porta:</strong> selecione a porta serial (adaptador USB-TTL 3,3 V).</li>
+  <li><strong>Baud:</strong> 9600 a 921600.</li>
+  <li><strong>Conectar/Desconectar.</strong></li>
+  <li><strong>Enviar texto ou hex:</strong> digite e envie.</li>
+  <li><strong>Log:</strong> tudo que chega aparece no log, com timestamp.</li>
+  <li><strong>Exportar log:</strong> baixa o log em .txt.</li>
+</ul>
+<h3>9.2 Roteiro de recon (resumo)</h3>
+<ol>
+  <li>Alimente o pedal normalmente (fonte 9 V).</li>
+  <li>Conecte o adaptador USB-TTL 3,3 V nos pinos UART do MCU (RX/TX/GND). <strong>Não ligue o VCC do adaptador</strong> com o pedal alimentado.</li>
+  <li>Abra a porta, teste bauds comuns (115200, 9600).</li>
+  <li>Observe o boot log. Anote tudo.</li>
+  <li>Faça <strong>dois dumps idênticos</strong> e compare hashes antes de qualquer escrita.</li>
+</ol>
+<div class="card danger">
+  <strong>Nunca grave sem backup.</strong> Se não tem dump íntegro, não escreva. Ver seção 13.
+</div>
+
+<!-- 10 -->
+<h1 class="section" id="guia">10. Guia — segurança e limitações</h1>
+<p>A aba Guia resume as limitações físicas do GE100 clássico e os avisos de segurança. Pontos-chave:</p>
+<ul>
+  <li>O GE100 clássico não tem USB/MIDI/Bluetooth/DFU.</li>
+  <li>A entrada azul é line-in analógico — não envia controle.</li>
+  <li>Abrir o pedal anula a garantia.</li>
+  <li>O app não envia dados ao pedal; ele só gera receita e guia.</li>
+  <li>Firmware proprietário — não há imagem oficial de restore.</li>
+</ul>
+
+<!-- 11 -->
+<h1 class="section" id="fluxo">11. Fluxo recomendado do zero ao pedal</h1>
+<ol class="steps">
+  <li><strong>Escolha um template</strong> (ex.: Metal) ou comece do Clean.</li>
+  <li><strong>Ajuste</strong> os módulos, parâmetros, nome, slot e pedal EXP.</li>
+  <li><strong>Salve na Biblioteca</strong> (para não perder).</li>
+  <li><strong>Copie a receita</strong> para o celular.</li>
+  <li><strong>Abra o Modo Programação</strong> e siga módulo por módulo no pedal (MODE, VALUE, PATCH ▼).</li>
+  <li><strong>SAVE</strong> no slot escolhido.</li>
+  <li><strong>Teste</strong> tocando. Se não gostar, volte ao app, ajuste e repita.</li>
+  <li><strong>Use Tone Scope</strong> para medir e refinar (ganho, EQ, noise gate).</li>
+  <li><strong>Use A/B</strong> para comparar versões e escolher a melhor.</li>
+</ol>
+
+<!-- 12 -->
+<h1 class="section" id="faq">12. Problemas comuns (FAQ)</h1>
+<table>
+  <tr><th>Problema</th><th>Causa / solução</th></tr>
+  <tr><td>"Node não é reconhecido"</td><td>Instale o Node.js. No Windows use <code>cmd /c npm</code>.</td></tr>
+  <tr><td>Line-in não aparece no Tone Scope</td><td>Driver genérico da Microsoft (Realtek ALC887). Instale o driver oficial ou use placa USB com line-in.</td></tr>
+  <tr><td>Web Serial indisponível</td><td>Use Chrome/Edge em HTTPS ou localhost. Firefox/Safari não suportam.</td></tr>
+  <tr><td>Presets sumiram do navegador</td><td>localStorage limpo (modo anônimo, limpeza de dados). Use Exportar tudo como backup.</td></tr>
+  <tr><td>Template não muda o som esperado</td><td>Confira se cada módulo está ligado (LED aceso) e se o tipo foi selecionado com VALUE.</td></tr>
+  <tr><td>Modo Programação recomeçou</td><td>Você mudou a cadeia; a assinatura do preset mudou. É intencional.</td></tr>
+  <tr><td>Site não atualiza após push</td><td>Aguarde o workflow do GitHub Actions (1-2 min). Recarregue com Ctrl+F5.</td></tr>
+  <tr><td>Importação de JSON falha</td><td>Arquivo inválido ou formato antigo. Use presets exportados pelo próprio app.</td></tr>
+</table>
+
+<!-- 13 -->
+<h1 class="section page-break" id="seguranca">13. Segurança — o que pode inutilizar o pedal</h1>
+<p>O app em si é <strong>passivo e seguro</strong>: Preset Lab só monta dados na tela, Tone Scope só escuta, Hardware Lab só mostra o que chega. O risco está no <strong>caminho físico</strong> (abrir, soldar, ler/gravar memória).</p>
+
+<h3>5 mecanismos reais de brick</h3>
+<table>
+  <tr><th>#</th><th>Mecanismo</th><th>Detalhe</th></tr>
+  <tr><td>1</td><td><strong>Apagar/corromper firmware</strong></td><td>Apagar o bootloader ou gravar em endereço errado → MCU não inicializa. Sem USB de recovery no clássico.</td></tr>
+  <tr><td>2</td><td><strong>RDP (proteção de leitura)</strong></td><td>Tentar destravar para ler a flash pode causar mass erase. Nível 2 é permanente (irreversível).</td></tr>
+  <tr><td>3</td><td><strong>Corromper EEPROM</strong></td><td>Gravar lixo quebra o CRC/formato do firmware ou apaga calibração de fábrica (sem como recriar).</td></tr>
+  <tr><td>4</td><td><strong>Dano elétrico</strong></td><td>5 V em pino de 3,3 V, VCC invertido, curto com multímetro, ESD. Hardware morto, sem backup que resolva.</td></tr>
+  <tr><td>5</td><td><strong>Dano físico</strong></td><td>Flat cable rompido, pad levantado, trilha cortada, calor excessivo.</td></tr>
+</table>
+
+<h3>Recuperável vs irreversível</h3>
+<table>
+  <tr><th>Situação</th><th>Recuperável?</th></tr>
+  <tr><td>Preset corrompido na EEPROM, com backup</td><td>Sim</td></tr>
+  <tr><td>Configuração errada, com SWD destravado</td><td>Sim</td></tr>
+  <tr><td>Firmware regravado, com dump íntegro</td><td>Sim</td></tr>
+  <tr><td>Bootloader apagado + RDP ativo</td><td>Não (ou troca do chip)</td></tr>
+  <tr><td>RDP nível 2 acionado</td><td>Não</td></tr>
+  <tr><td>MCU/codec queimado por tensão errada</td><td>Não (troca de componente)</td></tr>
+</table>
+
+<h3>Mitigações do projeto</h3>
+<ul>
+  <li>Hardware Lab é somente leitura por padrão — não existe botão "gravar preset".</li>
+  <li>O guia manda fazer <strong>dois dumps idênticos</strong> e comparar hashes antes de qualquer escrita.</li>
+  <li>Nunca ligar VCC do adaptador com o pedal alimentado.</li>
+  <li>Confirmar 3,3 V antes de encostar qualquer ponta.</li>
+  <li>Regra de ouro: <strong>se não tem backup, não escreve.</strong></li>
+</ul>
+<div class="card danger">
+  <strong>Por que o GE100 é especialmente arriscado:</strong> não tem USB de recuperação, firmware proprietário sem imagem oficial de restore, proteção de leitura pode estar ativa (tentativa de leitura apaga tudo) e abrir já anula a garantia.
+</div>
+
+<!-- 14 -->
+<h1 class="section" id="glossario">14. Glossário rápido</h1>
+<table>
+  <tr><th>Termo</th><th>Significado</th></tr>
+  <tr><td><strong>FX</strong></td><td>Módulo de efeitos (compressor, volume, wah, noise gate, EQ, etc.)</td></tr>
+  <tr><td><strong>DS</strong></td><td>Distortion (overdrive, drive)</td></tr>
+  <tr><td><strong>AMP</strong></td><td>Amplificador (modelagem de amp)</td></tr>
+  <tr><td><strong>NS</strong></td><td>Noise Suppressor (noise gate)</td></tr>
+  <tr><td><strong>EQ</strong></td><td>Equalizador (3 bandas: 160 Hz, 800 Hz, 3.2 kHz)</td></tr>
+  <tr><td><strong>MOD</strong></td><td>Modulação (chorus, flanger, phaser, tremolo)</td></tr>
+  <tr><td><strong>DLY</strong></td><td>Delay (eco)</td></tr>
+  <tr><td><strong>REV</strong></td><td>Reverb</td></tr>
+  <tr><td><strong>Preset</strong></td><td>Combinação salva de módulos/parâmetros (slot U01–U80)</td></tr>
+  <tr><td><strong>EXP</strong></td><td>Pedal de expressão (controle em tempo real)</td></tr>
+  <tr><td><strong>Bootloader</strong></td><td>Firmware inicial que permite gravar o resto (apagá-lo = brick)</td></tr>
+  <tr><td><strong>RDP</strong></td><td>Readout Protection — proteção de leitura da flash</td></tr>
+  <tr><td><strong>UART/SWD</strong></td><td>Protocolos de acesso ao MCU (requer hardware aberto)</td></tr>
+  <tr><td><strong>Line-in</strong></td><td>Entrada de áudio analógica (entrada azul)</td></tr>
+  <tr><td><strong>FFT</strong></td><td>Fast Fourier Transform — análise de frequências</td></tr>
+</table>
+
+<div class="footer">
+  GE100 Studio — manual de uso. Projeto open source (MIT) por Rodrigo Junior.<br>
+  Site: https://rodrigo-juniorp.github.io/ge100-studio/ · Repo: https://github.com/Rodrigo-juniorp/ge100-studio
+</div>
+
+</body>
+</html>

@@ -92,7 +92,9 @@ ge100-studio/
       hardware-lab.js    console Web Serial
       ui.js              toast, download, helpers
   docs/
-    recon-hardware.md    guia detalhado de recon UART/SWD
+    recon-hardware.md        guia detalhado de recon UART/SWD
+    manual-ge100-studio.html manual completo de uso (HTML)
+    manual-ge100-studio.pdf  manual completo de uso (PDF)
 ```
 
 ## Limitações conhecidas
