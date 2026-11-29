@@ -1,0 +1,99 @@
+# GE100 Studio
+
+Ferramenta local para o **Mooer GE100 clássico (2015)**: monta presets com receita para digitar no pedal, ouve o pedal pela entrada de linha do PC e serve de console UART para recon de hardware.
+
+> **Importante:** o GE100 clássico não tem USB, MIDI nem Bluetooth. A entrada azul da placa-mãe é **line-in analógico** (som entra, nada sai). Não existe software que troque presets no pedal sem modificação de hardware.
+
+## Requisitos
+
+- Node.js 18+ (testado com Node 26)
+- Chrome ou Edge no desktop (Web Serial e Web Audio)
+- Cabo P2 estéreo ou adaptador para ligar o pedal na placa de som
+
+## Como rodar
+
+```powershell
+cd ge100-studio
+node server.js
+```
+
+Abra **http://localhost:5173**.
+
+Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
+
+## As três frentes
+
+### 1. Preset Lab
+
+- Monte a cadeia **FX → DS → AMP → NS → EQ → MOD → DLY → REV** com sliders de 0–100.
+- Templates prontos: Clean, Blues, Rock, Metal, Lead, Ambient.
+- Gera a **receita passo a passo** para programar no pedal, com nome, slot U01–U80 e alvo do pedal de expressão.
+- Salva/carrega preset em JSON e imprime a receita.
+- O preset atual fica salvo no `localStorage` do navegador.
+
+Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
+
+### 2. Tone Scope
+
+- Captura a saída do pedal pelo line-in, mostra espectro em tempo real (20 Hz–20 kHz).
+- Métricas: RMS, pico, clipping, centroide espectral, ruído e crest factor.
+- **Analisar agora** compara o balanço das bandas com um alvo (Clean, Blues, Rock, Metal, Lead) e sugere ajustes de knobs (AMP Low/High, EQ 160/800/3.2K, compressor, noise gate).
+- Grava 5 segundos em `.webm`.
+- Gera sinais de teste: 1 kHz, ruído branco e sweep 20 Hz–20 kHz (saída verde do PC → INPUT do pedal, volume baixo).
+
+### 3. Hardware Lab
+
+- Console serial via **Web Serial** (Chrome/Edge) para ler UART do MCU.
+- Taxas de 9600 a 921600 baud, envio em texto ou hex, log exportável.
+- Roteiro de recon embutido e aviso de risco.
+
+## Ligação física
+
+| De | Para | Para quê |
+|---|---|---|
+| Pedal `OUTPUT` | PC **azul** (line-in) | Tone Scope ouvir o pedal |
+| PC **verde** (line-out) | Pedal `INPUT` | Sinais de teste passarem pelos efeitos |
+| PC **verde** | Pedal `AUX IN` | Só backing track (não passa pelos efeitos) |
+
+No pedal: `SY → OUTPUT = LINE OUT` para ligar na placa de som.
+
+### Habilitar o line-in azul
+
+No PC de referência o codec é **Realtek ALC887** com driver genérico da Microsoft, e o Windows só expõe *Microphone*. Para liberar o *Line In*:
+
+1. Instale o driver Realtek HDA para o ALC887 (Windows 10) e reinicie.
+2. Confira em **Sons → Gravação** se apareceu **Line In**.
+3. Se não aparecer, a alternativa mais garantida é uma plaquinha USB com entrada line-in.
+
+Sem line-in ativo, o Tone Scope não captura.
+
+## Estrutura
+
+```
+ge100-studio/
+  server.js              servidor estático mínimo (sem dependências)
+  package.json
+  public/
+    index.html
+    styles.css
+    js/
+      app.js             abas + bootstrap
+      catalog.js         catálogo de módulos/efeitos, templates e receita
+      preset-lab.js      editor de cadeia e persistência
+      tone-scope.js      captura, FFT, métricas e diagnóstico
+      hardware-lab.js    console Web Serial
+      ui.js              toast, download, helpers
+  docs/
+    recon-hardware.md    guia detalhado de recon UART/SWD
+```
+
+## Limitações conhecidas
+
+- Sem USB/MIDI no GE100 clássico: o controle digital exige abrir o pedal e descobrir o protocolo do MCU.
+- O manual oficial é baseado em imagens; alguns nomes de parâmetros podem variar no display.
+- As fotos internas do FCC (ID `2ATQZ-GE100`) são do **GE100 Pro** (2026, Bluetooth), não do clássico.
+- Web Serial exige `localhost` ou HTTPS e navegador Chromium.
+
+## Aviso
+
+Abrir o pedal anula a garantia e pode inutilizá-lo. O Hardware Lab é para leitura e recon; não escreva na flash sem backup completo e sem entender o protocolo. O risco é de quem executa.

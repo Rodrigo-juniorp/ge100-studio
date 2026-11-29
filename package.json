@@ -1,0 +1,12 @@
+{
+  "name": "ge100-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente de áudio, laboratório de presets e console UART para o Mooer GE100 clássico",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

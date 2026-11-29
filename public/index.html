@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GE100 Studio — Agente de Áudio e Presets</title>
+  <meta name="description" content="Analisador de áudio, laboratório de presets e console UART para o Mooer GE100 clássico.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">G<span>100</span></div>
+      <div class="brand-text">
+        <h1>GE100 Studio</h1>
+        <p>Agente de áudio + laboratório de presets para o Mooer GE100 clássico</p>
+      </div>
+    </div>
+    <div class="status-row">
+      <span id="audioStatus" class="badge badge-idle">Line-in: parado</span>
+      <span id="serialStatus" class="badge badge-idle">Serial: desconectado</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Seções">
+    <button class="tab is-active" data-tab="preset" type="button">Preset Lab</button>
+    <button class="tab" data-tab="tone" type="button">Tone Scope</button>
+    <button class="tab" data-tab="hardware" type="button">Hardware Lab</button>
+    <button class="tab" data-tab="docs" type="button">Guia</button>
+  </nav>
+
+  <main class="wrap">
+    <!-- ===================== PRESET LAB ===================== -->
+    <section id="tab-preset" class="tab-panel is-active">
+      <div class="preset-layout">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Cadeia de efeitos</h2>
+              <p class="sub">Monte o preset e gere a receita para digitar no pedal.</p>
+            </div>
+            <div id="templates" class="template-row" role="group" aria-label="Templates"></div>
+          </div>
+          <div id="chain" class="chain"></div>
+        </section>
+
+        <aside class="panel recipe-panel">
+          <h2>Receita do preset</h2>
+          <div class="meta-grid">
+            <label class="field">Nome
+              <input id="presetName" type="text" maxlength="12" autocomplete="off" placeholder="MEU TOM">
+            </label>
+            <label class="field">Slot
+              <select id="presetSlot"></select>
+            </label>
+            <label class="field">Pedal EXP
+              <select id="presetExp">
+                <option value="VOLUME">Volume</option>
+                <option value="WAH">Wah (freq. central)</option>
+                <option value="GAIN">Gain</option>
+                <option value="MOD">Mod (depth)</option>
+                <option value="REVERB">Reverb (decay)</option>
+                <option value="OCTAVE UP">Octave Up</option>
+                <option value="OCTAVE DOWN">Octave Down</option>
+              </select>
+            </label>
+          </div>
+          <div class="action-row">
+            <button id="btnRecipe" class="btn primary" type="button">Gerar receita</button>
+            <button id="btnSave" class="btn" type="button">Salvar JSON</button>
+            <label class="btn file-btn">Carregar JSON
+              <input id="fileLoad" type="file" accept="application/json,.json" hidden>
+            </label>
+            <button id="btnPrint" class="btn" type="button">Imprimir</button>
+          </div>
+          <div id="recipe" class="recipe" aria-live="polite">
+            <p class="muted">Escolha um template ou monte a cadeia e clique em <strong>Gerar receita</strong>.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== TONE SCOPE ===================== -->
+    <section id="tab-tone" class="tab-panel">
+      <div class="tone-layout">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Tone Scope</h2>
+              <p class="sub">Capture a saída do pedal no line-in e veja o que ajustar.</p>
+            </div>
+            <div class="row">
+              <select id="inputDevice" aria-label="Dispositivo de entrada"></select>
+              <button id="refreshDevices" class="btn" type="button">Atualizar</button>
+              <button id="startAudio" class="btn primary" type="button">Iniciar</button>
+              <button id="stopAudio" class="btn" type="button" disabled>Parar</button>
+            </div>
+          </div>
+
+          <div class="scope-wrap">
+            <canvas id="spectrum" width="1200" height="360"></canvas>
+            <div id="scopeHint" class="scope-hint"><span>Clique em <strong>Iniciar</strong> e toque guitarra pelo pedal.</span></div>
+          </div>
+
+          <div class="metrics" id="metrics">
+            <div class="metric"><span class="metric-label">RMS</span><strong id="mRms">—</strong></div>
+            <div class="metric"><span class="metric-label">Pico</span><strong id="mPeak">—</strong></div>
+            <div class="metric"><span class="metric-label">Clipping</span><strong id="mClip">—</strong></div>
+            <div class="metric"><span class="metric-label">Centroide</span><strong id="mCentroid">—</strong></div>
+            <div class="metric"><span class="metric-label">Ruído</span><strong id="mNoise">—</strong></div>
+            <div class="metric"><span class="metric-label">Crest</span><strong id="mCrest">—</strong></div>
+          </div>
+
+          <div class="row row-wrap">
+            <label class="field inline">Alvo
+              <select id="targetStyle">
+                <option value="clean">Clean</option>
+                <option value="blues">Blues</option>
+                <option value="rock" selected>Rock</option>
+                <option value="metal">Metal</option>
+                <option value="lead">Lead</option>
+              </select>
+            </label>
+            <button id="snapshot" class="btn primary" type="button" disabled>Analisar agora</button>
+            <button id="recordBtn" class="btn" type="button" disabled>Gravar 5 s</button>
+            <span class="hint-inline">O snapshot compara o balanço de bandas com o alvo e gera sugestões de knobs.</span>
+          </div>
+        </section>
+
+        <aside class="panel advice-panel">
+          <h2>Diagnóstico</h2>
+          <div id="advice" class="advice">
+            <p class="muted">Inicie a captura e clique em <strong>Analisar agora</strong> para receber sugestões.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Sinais de teste</h2>
+            <p class="sub">Para medir os efeitos, ligue a saída verde do PC na entrada INPUT do pedal (volume baixo).</p>
+          </div>
+        </div>
+        <div class="row row-wrap">
+          <select id="outputDevice" aria-label="Dispositivo de saída"></select>
+          <button class="btn" data-test="sine" type="button">1 kHz (3 s)</button>
+          <button class="btn" data-test="white" type="button">Ruído branco (3 s)</button>
+          <button class="btn" data-test="sweep" type="button">Sweep 20 Hz–20 kHz (5 s)</button>
+          <label class="field inline">Volume
+            <input id="testVolume" type="range" min="0" max="100" value="15">
+            <output id="testVolumeOut">15</output>
+          </label>
+        </div>
+        <p class="hint">O <strong>AUX IN</strong> do GE100 é só para backing track: ele não passa pelos efeitos. Use o <strong>INPUT</strong> para o agente medir a cadeia.</p>
+      </section>
+    </section>
+
+    <!-- ===================== HARDWARE LAB ===================== -->
+    <section id="tab-hardware" class="tab-panel">
+      <div class="hw-layout">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Console serial (UART)</h2>
+              <p class="sub">Web Serial para ler o console do MCU e testar comandos.</p>
+            </div>
+            <div class="row">
+              <button id="serialConnect" class="btn primary" type="button">Conectar</button>
+              <button id="serialDisconnect" class="btn" type="button" disabled>Desconectar</button>
+              <select id="baudRate" aria-label="Baud rate">
+                <option>9600</option>
+                <option>19200</option>
+                <option>38400</option>
+                <option>57600</option>
+                <option selected>115200</option>
+                <option>230400</option>
+                <option>460800</option>
+                <option>921600</option>
+              </select>
+            </div>
+          </div>
+          <pre id="serialLog" class="serial-log" aria-live="polite"></pre>
+          <div class="row row-wrap">
+            <input id="serialInput" class="serial-input" type="text" placeholder="Texto ou hex (ex.: 01 02 0A)" autocomplete="off">
+            <select id="sendMode" aria-label="Modo de envio">
+              <option value="text">Texto</option>
+              <option value="hex">Hex</option>
+            </select>
+            <label class="check"><input id="appendNewline" type="checkbox" checked> \n</label>
+            <button id="serialSend" class="btn primary" type="button" disabled>Enviar</button>
+            <button id="clearLog" class="btn" type="button">Limpar</button>
+            <button id="saveLog" class="btn" type="button">Salvar log</button>
+          </div>
+          <p class="hint" id="serialHint">Use um adaptador USB-TTL de <strong>3,3 V</strong>. GND comum, RX do adaptador no TX do pedal. Não ligue VCC se o pedal estiver alimentado.</p>
+        </section>
+
+        <aside class="panel">
+          <h2>Roteiro de recon</h2>
+          <ol class="recon">
+            <li><strong>Fotografe a placa</strong> em alta resolução antes de mexer.</li>
+            <li><strong>Identifique o MCU</strong> (provavelmente ARM Cortex-M) e os pads TX/RX/GND/3V3.</li>
+            <li><strong>Meça com multímetro</strong>: GND, 3,3 V e possíveis níveis de UART.</li>
+            <li><strong>Conecte o USB-TTL</strong> em 3,3 V, só GND + RX, e escute o boot em 115200/57600/38400.</li>
+            <li><strong>Capture o log de boot</strong> e procure shell, comandos de teste ou mensagens de preset.</li>
+            <li><strong>SWD/JTAG</strong> só depois: leia a flash com OpenOCD/ST-Link e faça backup completo.</li>
+            <li><strong>Não escreva nada</strong> na flash sem backup e sem entender o protocolo.</li>
+          </ol>
+          <p class="warn">Abrir o pedal anula a garantia e pode inutilizá-lo. O risco é seu.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== DOCS ===================== -->
+    <section id="tab-docs" class="tab-panel">
+      <div class="doc-grid">
+        <article class="panel doc-card">
+          <h2>O que este app faz — e o que não faz</h2>
+          <p>O GE100 clássico (2015) <strong>não tem USB, MIDI nem Bluetooth</strong>. A traseira tem só <code>INPUT</code>, <code>OUTPUT/PHONES</code>, <code>AUX IN</code> e <code>9V</code>. Não existe software que troque presets nele.</p>
+          <ul>
+            <li><strong>Preset Lab:</strong> monta a cadeia e gera a receita para você digitar no pedal.</li>
+            <li><strong>Tone Scope:</strong> ouve o pedal pelo line-in, analisa o tom e sugere ajustes de knobs.</li>
+            <li><strong>Hardware Lab:</strong> console UART para o recon do MCU — o único caminho para controle digital real.</li>
+          </ul>
+        </article>
+
+        <article class="panel doc-card">
+          <h2>Ligação física</h2>
+          <table class="doc-table">
+            <thead><tr><th>De</th><th>Para</th><th>Para quê</th></tr></thead>
+            <tbody>
+              <tr><td>Pedal <code>OUTPUT</code></td><td>PC <strong>azul</strong> (line-in)</td><td>O agente ouvir o pedal</td></tr>
+              <tr><td>PC <strong>verde</strong> (line-out)</td><td>Pedal <code>INPUT</code></td><td>Sinais de teste (volume baixo)</td></tr>
+              <tr><td>PC <strong>verde</strong></td><td>Pedal <code>AUX IN</code></td><td>Só backing track; não passa pelos efeitos</td></tr>
+            </tbody>
+          </table>
+          <p>No menu <code>SY → OUTPUT</code>, escolha <strong>LINE OUT</strong> para ligar na placa de som. Comece com o volume do PC bem baixo.</p>
+        </article>
+
+        <article class="panel doc-card">
+          <h2>Ativar o line-in azul</h2>
+          <p>No seu PC o codec é um <strong>Realtek ALC887</strong> rodando com o driver genérico da Microsoft. Por isso o Windows só mostra <em>Microphone</em> e não expõe o <em>Line In</em>.</p>
+          <ol>
+            <li>Instale o driver Realtek HDA para o ALC887 (Windows 10) e reinicie.</li>
+            <li>Confira em <em>Sons → Gravação</em> se apareceu <strong>Line In</strong>.</li>
+            <li>Alternativa mais garantida: uma plaquinha USB com entrada line-in (aí o próprio USB resolve).</li>
+          </ol>
+          <p class="muted">Sem line-in ativo, o Tone Scope não consegue ouvir o pedal.</p>
+        </article>
+
+        <article class="panel doc-card">
+          <h2>Cadeia e gravação no GE100</h2>
+          <p>A cadeia é <strong>FX → DS → AMP → NS → EQ → MOD → DLY → REV</strong>. São 8 módulos, 66 tipos, 80 presets de fábrica e 80 de usuário.</p>
+          <ol>
+            <li>Gire <code>MODE</code> até o módulo (FX, DS, AMP...).</li>
+            <li>Gire <code>VALUE</code> para escolher o tipo e pressione para entrar nos parâmetros.</li>
+            <li>Use o footswitch <code>PATCH ▼</code> para ligar/desligar o módulo.</li>
+            <li>No fim, <code>SAVE</code> → escolha o slot U01–U80 → <code>SAVE</code> de novo.</li>
+          </ol>
+          <p>O <strong>Pedal EXP</strong> pode controlar Volume, Wah, Gain, Mod (depth), Reverb (decay), Octave Up ou Octave Down.</p>
+        </article>
+
+        <article class="panel doc-card">
+          <h2>Recon de hardware (risco alto)</h2>
+          <p>O GE100 usa um MCU ARM. Há relato de console serial interno, possivelmente desabilitado em produção. O caminho é: abrir → achar UART/SWD → ler o boot → dumpar a flash → entender o protocolo.</p>
+          <ul>
+            <li>Use adaptador USB-TTL <strong>3,3 V</strong>; nunca 5 V nos pinos do MCU.</li>
+            <li>GND primeiro; RX do adaptador no TX do pedal.</li>
+            <li>Faça backup completo da flash antes de qualquer escrita.</li>
+            <li>As fotos internas do FCC (ID 2ATQZ-GE100) são do <strong>GE100 Pro</strong> de 2026, não do clássico.</li>
+          </ul>
+          <p class="warn">Sem backup e sem entender o protocolo, a chance de brick é real.</p>
+        </article>
+
+        <article class="panel doc-card">
+          <h2>Roadmap</h2>
+          <ul>
+            <li><strong>v0.1 (agora):</strong> Preset Lab + Tone Scope + console UART.</li>
+            <li><strong>v0.2:</strong> biblioteca de presets, comparação com gravação de referência e exportação de cheat sheet.</li>
+            <li><strong>v0.3:</strong> ponte UART → presets, se o protocolo for descoberto.</li>
+            <li><strong>v0.4:</strong> agente com LLM para sugerir cadeias a partir de uma descrição de tom.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
