@@ -21,6 +21,8 @@ Abra **http://localhost:5173**.
 
 Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 
+**Demo online:** https://rodrigo-juniorp.github.io/ge100-studio/ (GitHub Pages, HTTPS — Web Audio e Web Serial funcionam; o `server.js` não é necessário).
+
 ## As três frentes
 
 ### 1. Preset Lab
