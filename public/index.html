@@ -67,6 +67,8 @@
           </div>
           <div class="action-row">
             <button id="btnRecipe" class="btn primary" type="button">Gerar receita</button>
+            <button id="btnGuide" class="btn" type="button">Modo programação</button>
+            <button id="btnCopy" class="btn" type="button">Copiar receita</button>
             <button id="btnSave" class="btn" type="button">Salvar JSON</button>
             <label class="btn file-btn">Carregar JSON
               <input id="fileLoad" type="file" accept="application/json,.json" hidden>
@@ -284,6 +286,24 @@
       </div>
     </section>
   </main>
+
+  <div id="guideModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="guideTitle">Modo programação</h2>
+          <p id="guideMeta" class="sub"></p>
+        </div>
+        <button id="guideClose" class="btn" type="button">Fechar</button>
+      </div>
+      <div class="guide-progress" aria-hidden="true"><div id="guideBar"></div></div>
+      <div id="guideBody" class="guide-body"></div>
+      <div class="modal-actions">
+        <button id="guidePrev" class="btn" type="button">Anterior</button>
+        <button id="guideDone" class="btn primary" type="button">Concluir e avançar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

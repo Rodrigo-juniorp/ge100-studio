@@ -6,12 +6,17 @@ import {
   applyTemplate,
   normalizePreset,
   buildRecipe,
+  buildRecipeText,
 } from './catalog.js';
 import { toast, download, escapeHtml, debounce, slugify } from './ui.js';
 
 const STORAGE_KEY = 'ge100-studio:preset:v1';
+const GUIDE_KEY = 'ge100-studio:guide:v1';
+const STEPS = [...MODULE_ORDER, 'save'];
 const refs = {};
 let preset = loadPreset();
+let guideIndex = 0;
+let guideDone = new Set();
 
 const scheduleRecipe = debounce(() => renderRecipe(), 280);
 
@@ -49,6 +54,15 @@ export function initPresetLab() {
   refs.btnSave = document.getElementById('btnSave');
   refs.fileLoad = document.getElementById('fileLoad');
   refs.btnPrint = document.getElementById('btnPrint');
+  refs.btnGuide = document.getElementById('btnGuide');
+  refs.btnCopy = document.getElementById('btnCopy');
+  refs.modal = document.getElementById('guideModal');
+  refs.guideBody = document.getElementById('guideBody');
+  refs.guideMeta = document.getElementById('guideMeta');
+  refs.guideBar = document.getElementById('guideBar');
+  refs.guidePrev = document.getElementById('guidePrev');
+  refs.guideDone = document.getElementById('guideDone');
+  refs.guideClose = document.getElementById('guideClose');
 
   if (!refs.chain) return;
 
@@ -98,6 +112,21 @@ export function initPresetLab() {
   refs.btnPrint.addEventListener('click', () => {
     renderRecipe(true);
     setTimeout(() => window.print(), 60);
+  });
+
+  refs.btnGuide.addEventListener('click', openGuide);
+  refs.btnCopy.addEventListener('click', copyRecipe);
+  refs.guidePrev.addEventListener('click', prevGuide);
+  refs.guideDone.addEventListener('click', advanceGuide);
+  refs.guideClose.addEventListener('click', closeGuide);
+  refs.modal.addEventListener('click', (event) => {
+    if (event.target === refs.modal) closeGuide();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (refs.modal.hidden) return;
+    if (event.key === 'Escape') closeGuide();
+    if (event.key === 'ArrowLeft') prevGuide();
+    if (event.key === 'ArrowRight') advanceGuide();
   });
 
   syncMeta();
@@ -243,4 +272,181 @@ async function onFileLoad() {
 function renderRecipe(scrollTop = false) {
   refs.recipe.innerHTML = buildRecipe(preset);
   if (scrollTop) refs.recipe.scrollTop = 0;
+}
+
+/* ---------- modo programação ---------- */
+
+function presetSignature() {
+  return JSON.stringify(preset);
+}
+
+function loadGuideState() {
+  guideDone = new Set();
+  try {
+    const raw = localStorage.getItem(GUIDE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.signature === presetSignature() && Array.isArray(data.done)) {
+      guideDone = new Set(data.done.filter((step) => STEPS.includes(step)));
+    }
+  } catch {
+    // storage corrompido: começa do zero
+  }
+}
+
+function saveGuideState() {
+  try {
+    localStorage.setItem(GUIDE_KEY, JSON.stringify({
+      signature: presetSignature(),
+      done: [...guideDone],
+    }));
+  } catch {
+    // storage indisponível: segue sem persistir
+  }
+}
+
+function openGuide() {
+  loadGuideState();
+  const next = STEPS.findIndex((step) => !guideDone.has(step));
+  guideIndex = next >= 0 ? next : STEPS.length - 1;
+  refs.modal.hidden = false;
+  document.body.classList.add('modal-open');
+  renderGuide();
+  refs.guideClose.focus();
+}
+
+function closeGuide() {
+  saveGuideState();
+  refs.modal.hidden = true;
+  document.body.classList.remove('modal-open');
+  refs.btnGuide.focus();
+}
+
+function prevGuide() {
+  if (guideIndex === 0) return;
+  guideIndex -= 1;
+  renderGuide();
+}
+
+function advanceGuide() {
+  const step = STEPS[guideIndex];
+
+  if (guideDone.has(step)) {
+    if (guideIndex < STEPS.length - 1) {
+      guideIndex += 1;
+      renderGuide();
+    } else {
+      closeGuide();
+    }
+    return;
+  }
+
+  guideDone.add(step);
+  saveGuideState();
+
+  if (guideIndex < STEPS.length - 1) {
+    guideIndex += 1;
+    renderGuide();
+    return;
+  }
+
+  renderGuide();
+  toast(`Preset pronto! Agora grave no slot ${preset.slot}.`, 'success');
+  setTimeout(closeGuide, 900);
+}
+
+function renderGuide() {
+  const step = STEPS[guideIndex];
+  const total = STEPS.length;
+  const progress = Math.round((guideDone.size / total) * 100);
+
+  refs.guideBar.style.width = `${progress}%`;
+  refs.guideMeta.textContent = `${preset.name} · slot ${preset.slot} · ${guideDone.size}/${total} etapas concluídas`;
+
+  if (step === 'save') {
+    const chain = MODULE_ORDER.map((key) => {
+      const mod = preset.modules[key];
+      return `<span><b>${MODULES[key].label}</b> ${mod.enabled ? escapeHtml(mod.type) : 'desligado'}</span>`;
+    }).join('');
+
+    refs.guideBody.innerHTML = `
+      <div class="guide-step">
+        <div class="guide-step-head">
+          <div class="module-badge">SAVE</div>
+          <div>
+            <strong>Gravar o preset no pedal</strong>
+            <p class="sub">${escapeHtml(preset.name)} · slot ${escapeHtml(preset.slot)}</p>
+          </div>
+          ${guideDone.has(step) ? '<span class="guide-check">✓ concluído</span>' : ''}
+        </div>
+        <ol class="guide-list">
+          <li>Pressione <code>SAVE</code>.</li>
+          <li>Edite o nome com <code>VALUE</code> (ou mantenha) e pressione <code>SAVE</code> de novo.</li>
+          <li>Escolha o slot <b>${escapeHtml(preset.slot)}</b> e confirme.</li>
+          <li>Em <code>PEDAL</code>, selecione <b>${escapeHtml(preset.exp)}</b> como alvo do pedal de expressão.</li>
+          <li>Confira os LEDs: aceso = módulo ligado, apagado = desligado.</li>
+        </ol>
+        <div class="guide-summary">${chain}</div>
+      </div>`;
+  } else {
+    const meta = MODULES[step];
+    const mod = preset.modules[step];
+    const params = paramsFor(step, mod.type);
+    const paramChips = params.map((param) => (
+      `<span>${escapeHtml(param.name)} <b>${mod.params[param.name] ?? param.default}</b></span>`
+    )).join('');
+
+    refs.guideBody.innerHTML = `
+      <div class="guide-step">
+        <div class="guide-step-head">
+          <div class="module-badge ${meta.badge}">${meta.label}</div>
+          <div>
+            <strong>${meta.title}</strong>
+            <p class="sub">${mod.enabled ? 'Ligado neste preset' : 'Desligado neste preset'}</p>
+          </div>
+          ${guideDone.has(step) ? '<span class="guide-check">✓ concluído</span>' : ''}
+        </div>
+        <ol class="guide-list">
+          <li>Gire <code>MODE</code> até <b>${meta.label}</b>.</li>
+          ${mod.enabled
+            ? `<li>Gire <code>VALUE</code> e selecione <b>${escapeHtml(mod.type)}</b>.</li>`
+            : '<li>Use <code>PATCH ▼</code> para deixar o módulo <b>desligado</b>.</li>'}
+          ${mod.enabled && params.length
+            ? `<li>Pressione <code>VALUE</code> e ajuste os parâmetros:
+                <div class="guide-params">${paramChips}</div>
+              </li>`
+            : ''}
+          <li>${mod.enabled ? 'Confirme que o LED do módulo está <b>aceso</b>.' : 'Confirme que o LED do módulo está <b>apagado</b>.'}</li>
+        </ol>
+      </div>`;
+  }
+
+  refs.guidePrev.disabled = guideIndex === 0;
+
+  const isLast = guideIndex === total - 1;
+  if (guideDone.has(step)) {
+    refs.guideDone.textContent = isLast ? 'Concluído ✓' : 'Avançar ✓';
+  } else {
+    refs.guideDone.textContent = isLast ? 'Concluir preset' : 'Concluir e avançar';
+  }
+}
+
+async function copyRecipe() {
+  const text = buildRecipeText(preset);
+
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+
+  toast('Receita copiada. Cole no celular ou no bloco de notas.', 'success');
 }

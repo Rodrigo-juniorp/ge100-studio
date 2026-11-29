@@ -30,7 +30,9 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 - Monte a cadeia **FX → DS → AMP → NS → EQ → MOD → DLY → REV** com sliders de 0–100.
 - Templates prontos: Clean, Blues, Rock, Metal, Lead, Ambient.
 - Gera a **receita passo a passo** para programar no pedal, com nome, slot U01–U80 e alvo do pedal de expressão.
-- Salva/carrega preset em JSON e imprime a receita.
+- **Modo programação**: guia o usuário módulo por módulo (MODE, VALUE, PATCH ▼ e valores), com barra de progresso e checkpoints salvos no navegador.
+- Copia a receita em texto puro (útil para levar no celular) e imprime.
+- Salva/carrega preset em JSON.
 - O preset atual fica salvo no `localStorage` do navegador.
 
 Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.

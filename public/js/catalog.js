@@ -332,3 +332,37 @@ export function buildRecipe(preset) {
     </ol>
     <p class="hint">Os nomes podem aparecer abreviados no display. Siga a ordem dos módulos e ajuste de ouvido.</p>`;
 }
+
+export function buildRecipeText(preset) {
+  const lines = [];
+  lines.push(`PRESET: ${preset.name || 'SEM NOME'}`);
+  lines.push(`SLOT: ${preset.slot}`);
+  lines.push(`PEDAL EXP: ${preset.exp}`);
+  lines.push('');
+  lines.push('CADEIA');
+  MODULE_ORDER.forEach((key, index) => {
+    const mod = preset.modules[key];
+    lines.push(`${index + 1}. ${MODULES[key].label} — ${mod.enabled ? mod.type : 'desligado'}`);
+  });
+  lines.push('');
+  lines.push('PARÂMETROS');
+  MODULE_ORDER.forEach((key) => {
+    const mod = preset.modules[key];
+    if (!mod.enabled) return;
+    lines.push(`${MODULES[key].label} · ${mod.type}`);
+    const entries = Object.entries(mod.params || {});
+    if (!entries.length) {
+      lines.push('  (sem parâmetros — controlado pelo pedal EXP)');
+    } else {
+      entries.forEach(([name, value]) => lines.push(`  ${name}: ${value}`));
+    }
+    lines.push('');
+  });
+  lines.push('COMO GRAVAR NO GE100');
+  lines.push('1. Gire MODE até o módulo e use VALUE para escolher o tipo.');
+  lines.push('2. Pressione VALUE para entrar nos parâmetros e ajuste cada valor.');
+  lines.push('3. Use PATCH ▼ para ligar/desligar o módulo.');
+  lines.push(`4. Pressione PEDAL e escolha o alvo do pedal de expressão: ${preset.exp}.`);
+  lines.push(`5. SAVE → nome → slot ${preset.slot} → SAVE de novo.`);
+  return lines.join('\n');
+}
