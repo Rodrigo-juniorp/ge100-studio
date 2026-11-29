@@ -68,6 +68,8 @@
           <div class="action-row">
             <button id="btnRecipe" class="btn primary" type="button">Gerar receita</button>
             <button id="btnGuide" class="btn" type="button">Modo programação</button>
+            <button id="btnLibrary" class="btn" type="button">Biblioteca</button>
+            <button id="btnAb" class="btn" type="button">A/B</button>
             <button id="btnCopy" class="btn" type="button">Copiar receita</button>
             <button id="btnSave" class="btn" type="button">Salvar JSON</button>
             <label class="btn file-btn">Carregar JSON
@@ -301,6 +303,50 @@
       <div class="modal-actions">
         <button id="guidePrev" class="btn" type="button">Anterior</button>
         <button id="guideDone" class="btn primary" type="button">Concluir e avançar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="libraryModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="libraryTitle">Biblioteca de presets</h2>
+          <p id="libraryMeta" class="sub"></p>
+        </div>
+        <button id="libraryClose" class="btn" type="button">Fechar</button>
+      </div>
+      <div class="library-toolbar">
+        <button id="librarySave" class="btn primary" type="button">Salvar preset atual</button>
+        <label class="btn file-btn">Importar
+          <input id="libraryImport" type="file" accept="application/json,.json" hidden>
+        </label>
+        <button id="libraryExport" class="btn" type="button">Exportar tudo</button>
+        <input id="librarySearch" type="text" placeholder="Buscar por nome, slot ou efeito" autocomplete="off">
+      </div>
+      <div id="libraryList" class="library-list"></div>
+    </div>
+  </div>
+
+  <div id="abModal" class="modal" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="abTitle">Comparar A/B</h2>
+          <p id="abMeta" class="sub">Capture o preset atual em A e em B para comparar.</p>
+        </div>
+        <button id="abClose" class="btn" type="button">Fechar</button>
+      </div>
+      <div class="library-toolbar">
+        <button id="abCaptureA" class="btn" type="button">Capturar atual em A</button>
+        <button id="abCaptureB" class="btn" type="button">Capturar atual em B</button>
+        <button id="abSwap" class="btn" type="button">Trocar A ↔ B</button>
+        <label class="check"><input id="abOnlyDiff" type="checkbox"> Só diferenças</label>
+      </div>
+      <div id="abDiff" class="ab-diff"></div>
+      <div class="modal-actions">
+        <button id="abLoadA" class="btn primary" type="button" disabled>Carregar A</button>
+        <button id="abLoadB" class="btn primary" type="button" disabled>Carregar B</button>
       </div>
     </div>
   </div>

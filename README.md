@@ -28,11 +28,13 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 ### 1. Preset Lab
 
 - Monte a cadeia **FX → DS → AMP → NS → EQ → MOD → DLY → REV** com sliders de 0–100.
-- Templates prontos: Clean, Blues, Rock, Metal, Lead, Ambient.
+- Templates prontos: Clean, Blues, Rock, Metal, Lead, Ambient, Punk, Gospel, Djent, Surf, Funk, Country e Acoustic.
 - Gera a **receita passo a passo** para programar no pedal, com nome, slot U01–U80 e alvo do pedal de expressão.
 - **Modo programação**: guia o usuário módulo por módulo (MODE, VALUE, PATCH ▼ e valores), com barra de progresso e checkpoints salvos no navegador.
+- **Biblioteca**: salva vários presets no navegador, com busca, carregar, duplicar, excluir, importar e exportar backup em JSON.
+- **Comparar A/B**: captura duas versões do preset, mostra as diferenças lado a lado (módulos e parâmetros) e carrega A ou B com um clique.
 - Copia a receita em texto puro (útil para levar no celular) e imprime.
-- Salva/carrega preset em JSON.
+- Salva/carrega preset individual em JSON.
 - O preset atual fica salvo no `localStorage` do navegador.
 
 Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
@@ -83,7 +85,9 @@ ge100-studio/
     js/
       app.js             abas + bootstrap
       catalog.js         catálogo de módulos/efeitos, templates e receita
-      preset-lab.js      editor de cadeia e persistência
+      preset-lab.js      editor de cadeia, modo programação e persistência
+      library.js         biblioteca de presets no navegador
+      ab-compare.js      comparação A/B com diff de parâmetros
       tone-scope.js      captura, FFT, métricas e diagnóstico
       hardware-lab.js    console Web Serial
       ui.js              toast, download, helpers

@@ -9,6 +9,8 @@ import {
   buildRecipeText,
 } from './catalog.js';
 import { toast, download, escapeHtml, debounce, slugify } from './ui.js';
+import { initLibrary } from './library.js';
+import { initAbCompare } from './ab-compare.js';
 
 const STORAGE_KEY = 'ge100-studio:preset:v1';
 const GUIDE_KEY = 'ge100-studio:guide:v1';
@@ -132,6 +134,18 @@ export function initPresetLab() {
   syncMeta();
   renderChain();
   renderRecipe();
+
+  initLibrary({ getPreset: () => preset, applyPreset: applyPresetToEditor });
+  initAbCompare({ getPreset: () => preset, applyPreset: applyPresetToEditor });
+}
+
+function applyPresetToEditor(raw) {
+  preset = normalizePreset(raw);
+  refs.templates.querySelectorAll('.template-btn').forEach((b) => b.classList.remove('is-active'));
+  syncMeta();
+  renderChain();
+  renderRecipe(true);
+  savePreset();
 }
 
 function syncMeta() {
@@ -255,12 +269,7 @@ async function onFileLoad() {
 
   try {
     const text = await file.text();
-    preset = normalizePreset(JSON.parse(text));
-    refs.templates.querySelectorAll('.template-btn').forEach((b) => b.classList.remove('is-active'));
-    syncMeta();
-    renderChain();
-    renderRecipe(true);
-    savePreset();
+    applyPresetToEditor(JSON.parse(text));
     toast(`Preset "${preset.name}" carregado.`, 'success');
   } catch {
     toast('Arquivo JSON inválido.', 'error');
