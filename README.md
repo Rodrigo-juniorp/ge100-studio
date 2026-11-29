@@ -97,3 +97,7 @@ ge100-studio/
 ## Aviso
 
 Abrir o pedal anula a garantia e pode inutilizá-lo. O Hardware Lab é para leitura e recon; não escreva na flash sem backup completo e sem entender o protocolo. O risco é de quem executa.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE).
