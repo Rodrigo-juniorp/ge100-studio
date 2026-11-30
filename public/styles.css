@@ -424,6 +424,14 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .scope-hint span { max-width: 90%; }
 .scope-hint.is-hidden { opacity: 0; }
+.scope-hint.is-warning span { color: #ffd166; }
+.input-help {
+  margin: .1rem 0 .7rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.input-help strong { color: var(--text); }
+.input-help.is-warning { color: #ffd166; }
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));

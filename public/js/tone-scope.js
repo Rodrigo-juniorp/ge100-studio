@@ -1,4 +1,4 @@
-import { toast, clamp } from './ui.js';
+import { toast, clamp, escapeHtml } from './ui.js';
 
 const BANDS = [
   { key: 'low', label: 'Grave', range: [60, 160] },
@@ -70,6 +70,8 @@ export function initToneScope() {
   refs.input = document.getElementById('inputDevice');
   refs.output = document.getElementById('outputDevice');
   refs.refresh = document.getElementById('refreshDevices');
+  refs.grant = document.getElementById('grantMic');
+  refs.inputHelp = document.getElementById('inputHelp');
   refs.start = document.getElementById('startAudio');
   refs.stop = document.getElementById('stopAudio');
   refs.snapshot = document.getElementById('snapshot');
@@ -87,6 +89,7 @@ export function initToneScope() {
   refreshDevices();
 
   refs.refresh.addEventListener('click', refreshDevices);
+  if (refs.grant) refs.grant.addEventListener('click', grantMic);
   refs.start.addEventListener('click', startAudio);
   refs.stop.addEventListener('click', stopAudio);
   refs.snapshot.addEventListener('click', snapshotNow);
@@ -118,14 +121,107 @@ function setupCanvas() {
   if (!running) drawIdle();
 }
 
+const LINE_IN_RE = /line[\s-]?in|entrada de linha/i;
+let lastSignalAt = 0;
+let noSignalWarned = false;
+let activeInputLabel = '';
+
 async function refreshDevices() {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
-    fillSelect(refs.input, devices.filter((d) => d.kind === 'audioinput'), 'Entrada padrão');
-    fillSelect(refs.output, devices.filter((d) => d.kind === 'audiooutput'), 'Saída padrão');
+    const inputs = devices.filter((d) => d.kind === 'audioinput');
+    const outputs = devices.filter((d) => d.kind === 'audiooutput');
+    fillSelect(refs.input, inputs, 'Entrada padrão');
+    fillSelect(refs.output, outputs, 'Saída padrão');
+
+    if (running) {
+      setInputHelp(`Capturando de <strong>${escapeHtml(activeInputLabel || 'entrada selecionada')}</strong>.`, false);
+      return;
+    }
+
+    const labeled = inputs.some((device) => device.label);
+    if (!labeled) {
+      setInputHelp('Os nomes das entradas estão ocultos. Clique em <strong>Permitir microfone</strong> para liberar.', true);
+      return;
+    }
+
+    const lineIn = inputs.find((device) => LINE_IN_RE.test(device.label));
+    if (!refs.input.value && lineIn) {
+      refs.input.value = lineIn.deviceId;
+    }
+
+    const selected = inputs.find((device) => device.deviceId === refs.input.value);
+    if (selected) {
+      setInputHelp(`Entrada selecionada: <strong>${escapeHtml(selected.label)}</strong>. Clique em <strong>Iniciar</strong>.`, false);
+    } else {
+      setInputHelp('Escolha o <strong>Line In</strong> na lista e clique em <strong>Iniciar</strong>.', true);
+    }
   } catch {
     toast('Não consegui listar os dispositivos de áudio.', 'error');
   }
+}
+
+async function grantMic() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast('Este navegador não suporta captura de áudio. Use Chrome ou Edge.', 'error');
+    return;
+  }
+
+  const original = refs.grant.textContent;
+  refs.grant.disabled = true;
+  refs.grant.textContent = 'Liberando...';
+
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    refs.grant.disabled = false;
+    refs.grant.textContent = original;
+    setInputHelp('O navegador não respondeu ao pedido de permissão. Clique no <strong>cadeado</strong> ao lado do endereço → Microfone → Permitir, e recarregue a página.', true);
+    toast('O pedido de permissão não respondeu.', 'error');
+  }, 8000);
+
+  try {
+    const temp = await navigator.mediaDevices.getUserMedia({ audio: true });
+    clearTimeout(timer);
+    if (timedOut) {
+      temp.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    temp.getTracks().forEach((track) => track.stop());
+    await refreshDevices();
+    toast('Microfone liberado. Escolha o Line In na lista.', 'success');
+  } catch (err) {
+    clearTimeout(timer);
+    if (!timedOut) handleMicError(err);
+  } finally {
+    clearTimeout(timer);
+    refs.grant.disabled = false;
+    refs.grant.textContent = original;
+  }
+}
+
+function handleMicError(err) {
+  const name = err?.name || '';
+
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    setInputHelp('Permissão negada. Clique no <strong>cadeado</strong> ao lado do endereço → Microfone → Permitir, e recarregue a página.', true);
+    toast('Permissão de microfone negada.', 'error');
+  } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    setInputHelp('Nenhuma entrada de áudio encontrada. Verifique o cabo e o driver do line-in.', true);
+    toast('Nenhuma entrada de áudio encontrada.', 'error');
+  } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+    setInputHelp('A entrada está em uso por outro programa. Feche-o e tente de novo.', true);
+    toast('A entrada de áudio está em uso.', 'error');
+  } else {
+    setInputHelp('Não consegui abrir a entrada. Confira a permissão e o driver.', true);
+    toast('Não consegui abrir a entrada de áudio.', 'error');
+  }
+}
+
+function setInputHelp(html, warning) {
+  if (!refs.inputHelp) return;
+  refs.inputHelp.innerHTML = html;
+  refs.inputHelp.classList.toggle('is-warning', Boolean(warning));
 }
 
 function fillSelect(select, devices, defaultLabel) {
@@ -179,13 +275,20 @@ async function startAudio() {
     rmsHistory = [];
     running = true;
 
+    const track = stream.getAudioTracks()[0];
+    const label = track?.label || 'entrada padrão';
+    activeInputLabel = label;
+    lastSignalAt = performance.now();
+    noSignalWarned = false;
+
     refs.start.disabled = true;
     refs.start.textContent = 'Iniciar';
     refs.stop.disabled = false;
     refs.snapshot.disabled = false;
     refs.record.disabled = false;
     refs.hint.classList.add('is-hidden');
-    setAudioStatus('on', 'Line-in: capturando');
+    setAudioStatus('on', `Line-in: ${label}`);
+    setInputHelp(`Capturando de <strong>${escapeHtml(label)}</strong>. Toque guitarra para ver sinal.`, false);
 
     refreshDevices();
     loop();
@@ -193,7 +296,7 @@ async function startAudio() {
     console.error(err);
     refs.start.disabled = false;
     refs.start.textContent = 'Iniciar';
-    toast('Não consegui abrir a entrada. Confira a permissão e se o line-in está ativo.', 'error');
+    handleMicError(err);
     setAudioStatus('error', 'Line-in: erro');
   }
 }
@@ -215,6 +318,8 @@ function stopAudio() {
   source = null;
   analyser = null;
   recorder = null;
+  activeInputLabel = '';
+  noSignalWarned = false;
   clearTimeout(recTimer);
 
   refs.start.disabled = false;
@@ -225,6 +330,7 @@ function stopAudio() {
   refs.record.textContent = 'Gravar 5 s';
   refs.hint.classList.remove('is-hidden');
   setAudioStatus('idle', 'Line-in: parado');
+  setInputHelp('Escolha o <strong>Line In</strong> e clique em <strong>Iniciar</strong>.', false);
   drawIdle();
 }
 
@@ -241,6 +347,17 @@ function loop() {
   if (now - lastUi > 100) {
     updateMetricsUi(metrics);
     lastUi = now;
+  }
+
+  if (metrics.rmsDb > -55 || metrics.peakDb > -40) {
+    lastSignalAt = now;
+    if (noSignalWarned) {
+      noSignalWarned = false;
+      setInputHelp(`Capturando de <strong>${escapeHtml(activeInputLabel)}</strong>. Sinal detectado.`, false);
+    }
+  } else if (!noSignalWarned && now - lastSignalAt > 3000) {
+    noSignalWarned = true;
+    setInputHelp('Sem sinal. Verifique o cabo, o volume do pedal e se o <strong>Line In</strong> está selecionado.', true);
   }
 
   if (snapshotFrames) snapshotFrames.push(metrics);
