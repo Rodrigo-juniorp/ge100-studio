@@ -186,7 +186,7 @@ code {
   font-size: .82rem;
   color: var(--muted);
 }
-input[type="text"], select {
+input[type="text"], input[type="password"], select, textarea {
   appearance: none;
   background: #0e1016;
   border: 1px solid var(--line);
@@ -199,11 +199,20 @@ input[type="text"], select {
   outline: none;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
-input[type="text"]:focus, select:focus {
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
   border-color: rgba(255, 159, 28, .6);
   box-shadow: 0 0 0 3px rgba(255, 159, 28, .12);
 }
 select { cursor: pointer; }
+textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
 input[type="range"] {
   accent-color: var(--accent);
   width: 100%;
@@ -262,6 +271,24 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .template-btn:hover { color: var(--text); border-color: #3a4152; }
 .template-btn.is-active { color: var(--accent); border-color: rgba(255, 159, 28, .45); background: rgba(255, 159, 28, .08); }
+
+/* ---------- gerador por descrição ---------- */
+.ai-panel .panel-head { margin-bottom: .7rem; }
+.ai-panel input[type="password"] { width: 190px; }
+.ai-example { font-weight: 500; }
+.ai-result { margin-top: .8rem; font-size: .84rem; min-height: 1.2rem; }
+.ai-source { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); }
+.ai-explain { color: var(--text); margin: .3rem 0 0; line-height: 1.55; }
+.ai-chain-row { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .55rem; }
+.ai-chain-row span {
+  border: 1px solid var(--line);
+  background: #11131a;
+  border-radius: 999px;
+  padding: .22rem .55rem;
+  font-size: .72rem;
+  color: var(--muted);
+}
+.ai-chain-row b { color: var(--accent-2); font-weight: 600; }
 
 .chain { display: flex; flex-direction: column; gap: .55rem; position: relative; }
 .module-card {

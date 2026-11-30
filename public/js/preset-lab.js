@@ -11,6 +11,13 @@ import {
 import { toast, download, escapeHtml, debounce, slugify } from './ui.js';
 import { initLibrary } from './library.js';
 import { initAbCompare } from './ab-compare.js';
+import {
+  AI_PROVIDERS,
+  generateLocal,
+  generateRemote,
+  loadAiSettings,
+  saveAiSettings,
+} from './ai-presets.js';
 
 const STORAGE_KEY = 'ge100-studio:preset:v1';
 const GUIDE_KEY = 'ge100-studio:guide:v1';
@@ -19,6 +26,7 @@ const refs = {};
 let preset = loadPreset();
 let guideIndex = 0;
 let guideDone = new Set();
+let aiSettings = loadAiSettings();
 
 const scheduleRecipe = debounce(() => renderRecipe(), 280);
 
@@ -65,8 +73,19 @@ export function initPresetLab() {
   refs.guidePrev = document.getElementById('guidePrev');
   refs.guideDone = document.getElementById('guideDone');
   refs.guideClose = document.getElementById('guideClose');
+  refs.aiProvider = document.getElementById('aiProvider');
+  refs.aiModel = document.getElementById('aiModel');
+  refs.aiModelField = document.getElementById('aiModelField');
+  refs.aiKey = document.getElementById('aiKey');
+  refs.aiKeyField = document.getElementById('aiKeyField');
+  refs.aiKeyHelp = document.getElementById('aiKeyHelp');
+  refs.aiPrompt = document.getElementById('aiPrompt');
+  refs.aiGenerate = document.getElementById('aiGenerate');
+  refs.aiResult = document.getElementById('aiResult');
 
   if (!refs.chain) return;
+
+  setupAiGenerator();
 
   for (let i = 1; i <= 80; i += 1) {
     const value = `U${String(i).padStart(2, '0')}`;
@@ -137,6 +156,123 @@ export function initPresetLab() {
 
   initLibrary({ getPreset: () => preset, applyPreset: applyPresetToEditor });
   initAbCompare({ getPreset: () => preset, applyPreset: applyPresetToEditor });
+}
+
+/* ---------- gerador de preset por descrição ---------- */
+
+function setupAiGenerator() {
+  refs.aiProvider.innerHTML = Object.entries(AI_PROVIDERS).map(([id, meta]) => (
+    `<option value="${id}">${escapeHtml(meta.label)}</option>`
+  )).join('');
+  refs.aiProvider.value = AI_PROVIDERS[aiSettings.provider] ? aiSettings.provider : 'local';
+
+  refs.aiProvider.addEventListener('change', () => {
+    aiSettings.provider = refs.aiProvider.value;
+    aiSettings.model = AI_PROVIDERS[aiSettings.provider].models[0]?.id || '';
+    saveAiSettings(aiSettings);
+    refreshAiProvider();
+  });
+  refs.aiModel.addEventListener('change', () => {
+    aiSettings.model = refs.aiModel.value;
+    saveAiSettings(aiSettings);
+  });
+  refs.aiKey.addEventListener('change', () => {
+    aiSettings.key = refs.aiKey.value.trim();
+    saveAiSettings(aiSettings);
+  });
+  refs.aiGenerate.addEventListener('click', generatePreset);
+  document.querySelectorAll('.ai-example').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      refs.aiPrompt.value = btn.dataset.prompt || '';
+      refs.aiPrompt.focus();
+    });
+  });
+
+  refreshAiProvider();
+}
+
+function refreshAiProvider() {
+  const meta = AI_PROVIDERS[aiSettings.provider] || AI_PROVIDERS.local;
+  const online = Boolean(meta.endpoint);
+  const needsKey = Boolean(meta.requiresKey);
+
+  refs.aiModelField.hidden = !online;
+  refs.aiKeyField.hidden = !needsKey;
+  refs.aiModel.innerHTML = meta.models.map((model) => (
+    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}</option>`
+  )).join('');
+  if (meta.models.some((model) => model.id === aiSettings.model)) {
+    refs.aiModel.value = aiSettings.model;
+  } else {
+    aiSettings.model = meta.models[0]?.id || '';
+  }
+  refs.aiKey.value = aiSettings.key;
+
+  if (!online) {
+    refs.aiKeyHelp.innerHTML = 'Modo offline: reconhece artistas e estilos conhecidos e monta o preset por regras, sem internet e sem chave.';
+  } else if (!needsKey) {
+    refs.aiKeyHelp.innerHTML = 'IA real sem chave: a descrição é enviada ao OVHcloud (Europa). Limite gratuito de 2 requisições por minuto por IP.';
+  } else {
+    refs.aiKeyHelp.innerHTML = `A descrição é enviada diretamente ao provedor. A chave fica salva apenas neste navegador e nunca é enviada ao GitHub. <a href="${meta.keyUrl}" target="_blank" rel="noopener">Obter chave grátis</a>.`;
+  }
+}
+
+function renderAiResult(result) {
+  const chain = MODULE_ORDER.map((key) => {
+    const mod = preset.modules[key];
+    const label = mod.enabled ? escapeHtml(mod.type) : 'desligado';
+    return `<span>${MODULES[key].label}: <b>${label}</b></span>`;
+  }).join('');
+  const source = result.source === 'local' ? 'Gerador offline' : `IA · ${AI_PROVIDERS[result.source]?.label || result.source}`;
+  refs.aiResult.innerHTML = `
+    <div class="ai-source">${escapeHtml(source)}</div>
+    <p class="ai-explain">${escapeHtml(result.explanation)}</p>
+    <div class="ai-chain-row">${chain}</div>`;
+}
+
+async function generatePreset() {
+  const description = refs.aiPrompt.value.trim();
+  if (!description) {
+    toast('Descreva o som que você quer antes de gerar.', 'error');
+    refs.aiPrompt.focus();
+    return;
+  }
+
+  refs.aiGenerate.disabled = true;
+  refs.aiGenerate.textContent = 'Gerando...';
+  refs.aiResult.innerHTML = '<p class="hint">Montando o timbre...</p>';
+
+  try {
+    let result;
+    if (aiSettings.provider === 'local') {
+      result = generateLocal(description, preset);
+    } else {
+      result = await generateRemote(description, {
+        provider: aiSettings.provider,
+        model: aiSettings.model,
+        key: aiSettings.key.trim(),
+        currentPreset: preset,
+      });
+    }
+    applyPresetToEditor(result.preset);
+    renderAiResult(result);
+    toast('Preset gerado e aplicado ao editor.', 'success');
+  } catch (err) {
+    if (aiSettings.provider === 'local') {
+      refs.aiResult.innerHTML = `<p class="warn">Falha: ${escapeHtml(err?.message || String(err))}</p>`;
+      toast('Não foi possível gerar o preset.', 'error');
+    } else {
+      const reason = err?.message || String(err);
+      const fallback = generateLocal(description, preset);
+      fallback.explanation = `IA indisponível (${reason}). Usei o gerador offline: ${fallback.explanation}`;
+      applyPresetToEditor(fallback.preset);
+      renderAiResult(fallback);
+      toast('IA indisponível; preset offline aplicado.', 'error');
+    }
+  } finally {
+    refs.aiGenerate.disabled = false;
+    refs.aiGenerate.textContent = 'Gerar e aplicar';
+  }
 }
 
 function applyPresetToEditor(raw) {
