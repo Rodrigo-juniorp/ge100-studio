@@ -13,6 +13,8 @@ import { initLibrary } from './library.js';
 import { initAbCompare } from './ab-compare.js';
 import {
   AI_PROVIDERS,
+  fetchVideoInfo,
+  describeVideo,
   generateLocal,
   generateRemote,
   loadAiSettings,
@@ -79,6 +81,7 @@ export function initPresetLab() {
   refs.aiKey = document.getElementById('aiKey');
   refs.aiKeyField = document.getElementById('aiKeyField');
   refs.aiKeyHelp = document.getElementById('aiKeyHelp');
+  refs.aiVideoUrl = document.getElementById('aiVideoUrl');
   refs.aiPrompt = document.getElementById('aiPrompt');
   refs.aiGenerate = document.getElementById('aiGenerate');
   refs.aiResult = document.getElementById('aiResult');
@@ -208,54 +211,81 @@ function refreshAiProvider() {
   }
   refs.aiKey.value = aiSettings.key;
 
+  const videoNote = ' Se houver link de vídeo, usamos só o título e o canal, nunca o áudio.';
   if (!online) {
-    refs.aiKeyHelp.innerHTML = 'Modo offline: reconhece artistas e estilos conhecidos e monta o preset por regras, sem internet e sem chave.';
+    refs.aiKeyHelp.innerHTML = 'Modo offline: reconhece artistas e estilos conhecidos e monta o preset por regras, sem internet e sem chave.' + videoNote;
   } else if (!needsKey) {
-    refs.aiKeyHelp.innerHTML = 'IA real sem chave: a descrição é enviada ao OVHcloud (Europa). Limite gratuito de 2 requisições por minuto por IP.';
+    refs.aiKeyHelp.innerHTML = 'IA real sem chave: a descrição é enviada ao OVHcloud (Europa). Limite gratuito de 2 requisições por minuto por IP.' + videoNote;
   } else {
-    refs.aiKeyHelp.innerHTML = `A descrição é enviada diretamente ao provedor. A chave fica salva apenas neste navegador e nunca é enviada ao GitHub. <a href="${meta.keyUrl}" target="_blank" rel="noopener">Obter chave grátis</a>.`;
+    refs.aiKeyHelp.innerHTML = `A descrição é enviada diretamente ao provedor. A chave fica salva apenas neste navegador e nunca é enviada ao GitHub. <a href="${meta.keyUrl}" target="_blank" rel="noopener">Obter chave grátis</a>.` + videoNote;
   }
 }
 
-function renderAiResult(result) {
+function renderAiResult(result, videoNote = '') {
   const chain = MODULE_ORDER.map((key) => {
     const mod = preset.modules[key];
     const label = mod.enabled ? escapeHtml(mod.type) : 'desligado';
     return `<span>${MODULES[key].label}: <b>${label}</b></span>`;
   }).join('');
-  const source = result.source === 'local' ? 'Gerador offline' : `IA · ${AI_PROVIDERS[result.source]?.label || result.source}`;
+  const used = result.source === 'local'
+    ? 'IA usada: nenhuma — gerador offline por regras'
+    : `IA usada: ${AI_PROVIDERS[result.source]?.label || result.source}${result.model ? ` · ${result.model}` : ''}`;
+  const videoLine = videoNote ? `<div class="ai-video-info">${escapeHtml(videoNote)}</div>` : '';
+  const attemptedLine = result.attempted
+    ? `<div class="ai-video-info">Tentativa: ${escapeHtml(AI_PROVIDERS[result.attempted]?.label || result.attempted)} — falhou; resultado final veio do modo offline.</div>`
+    : '';
   refs.aiResult.innerHTML = `
-    <div class="ai-source">${escapeHtml(source)}</div>
+    <div class="ai-source">${escapeHtml(used)}</div>
+    ${attemptedLine}
+    ${videoLine}
     <p class="ai-explain">${escapeHtml(result.explanation)}</p>
     <div class="ai-chain-row">${chain}</div>`;
 }
 
 async function generatePreset() {
-  const description = refs.aiPrompt.value.trim();
+  const videoUrl = refs.aiVideoUrl.value.trim();
+  const description = refs.aiPrompt.value.trim()
+    || (videoUrl ? 'Crie o efeito de guitarra do vídeo' : '');
+
   if (!description) {
-    toast('Descreva o som que você quer antes de gerar.', 'error');
+    toast('Descreva o som ou informe um link de vídeo.', 'error');
     refs.aiPrompt.focus();
     return;
   }
 
+  let videoNote = '';
+  let videoHint = '';
+
   refs.aiGenerate.disabled = true;
   refs.aiGenerate.textContent = 'Gerando...';
-  refs.aiResult.innerHTML = '<p class="hint">Montando o timbre...</p>';
+  refs.aiResult.innerHTML = videoUrl
+    ? '<p class="hint">Lendo o título do vídeo...</p>'
+    : '<p class="hint">Montando o timbre...</p>';
 
   try {
+    if (videoUrl) {
+      try {
+        videoNote = describeVideo(await fetchVideoInfo(videoUrl));
+      } catch (err) {
+        videoNote = `Link informado, mas não consegui ler o título (${err?.message || String(err)}).`;
+      }
+      videoHint = videoNote;
+    }
+
     let result;
     if (aiSettings.provider === 'local') {
-      result = generateLocal(description, preset);
+      result = generateLocal(description, preset, videoHint);
     } else {
       result = await generateRemote(description, {
         provider: aiSettings.provider,
         model: aiSettings.model,
         key: aiSettings.key.trim(),
         currentPreset: preset,
+        videoHint,
       });
     }
     applyPresetToEditor(result.preset);
-    renderAiResult(result);
+    renderAiResult(result, videoNote);
     toast('Preset gerado e aplicado ao editor.', 'success');
   } catch (err) {
     if (aiSettings.provider === 'local') {
@@ -263,10 +293,11 @@ async function generatePreset() {
       toast('Não foi possível gerar o preset.', 'error');
     } else {
       const reason = err?.message || String(err);
-      const fallback = generateLocal(description, preset);
+      const fallback = generateLocal(description, preset, videoHint);
+      fallback.attempted = aiSettings.provider;
       fallback.explanation = `IA indisponível (${reason}). Usei o gerador offline: ${fallback.explanation}`;
       applyPresetToEditor(fallback.preset);
-      renderAiResult(fallback);
+      renderAiResult(fallback, videoNote);
       toast('IA indisponível; preset offline aplicado.', 'error');
     }
   } finally {

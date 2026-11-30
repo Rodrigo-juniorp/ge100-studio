@@ -50,6 +50,9 @@
             </label>
           </div>
         </div>
+        <label class="field ai-video-field" for="aiVideoUrl">Link do vídeo (opcional)</label>
+        <input id="aiVideoUrl" class="ai-video-input" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=...">
+        <p class="hint-inline ai-video-hint">Lemos apenas título e canal do vídeo — não acessamos o áudio.</p>
         <textarea id="aiPrompt" rows="2" placeholder="Descreva o timbre: estilo, artista, brilho, distorção, reverb, delay, wah..."></textarea>
         <div class="row row-wrap" style="margin-top:.6rem;">
           <button id="aiGenerate" class="btn primary" type="button">Gerar e aplicar</button>

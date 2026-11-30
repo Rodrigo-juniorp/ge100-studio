@@ -76,6 +76,53 @@ export function saveAiSettings(settings) {
   }
 }
 
+function decodeText(value) {
+  const area = document.createElement('textarea');
+  area.innerHTML = String(value || '');
+  return area.value.trim();
+}
+
+export async function fetchVideoInfo(rawUrl) {
+  let url;
+  try {
+    url = new URL(String(rawUrl || '').trim());
+  } catch {
+    throw new Error('Link inválido.');
+  }
+  if (!/^https?:$/.test(url.protocol)) throw new Error('Use um link http(s).');
+
+  const endpoint = `https://noembed.com/embed?url=${encodeURIComponent(url.href)}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(endpoint, { signal: controller.signal });
+    if (!response.ok) throw new Error(`serviço respondeu ${response.status}`);
+    const data = await response.json();
+    if (data?.error) throw new Error(String(data.error));
+    const title = decodeText(data.title);
+    const author = decodeText(data.author_name);
+    if (!title && !author) throw new Error('nenhum título encontrado');
+    return {
+      url: url.href,
+      title,
+      author,
+      provider: decodeText(data.provider_name),
+    };
+  } catch (err) {
+    if (err?.name === 'AbortError') throw new Error('tempo esgotado ao ler o vídeo');
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export function describeVideo(info) {
+  if (!info) return '';
+  const title = info.title || 'Vídeo sem título';
+  const channel = info.author ? ` — canal ${info.author}` : '';
+  return `Vídeo identificado: "${title}"${channel} (somente título/canal; sem áudio).`;
+}
+
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')
@@ -340,8 +387,9 @@ function applyModifiers(preset, description, notes, { skipTone = false } = {}) {
   }
 }
 
-export function generateLocal(description, currentPreset) {
-  const text = normalizeText(description);
+export function generateLocal(description, currentPreset, videoHint = '') {
+  const combined = `${description} ${videoHint}`.trim();
+  const text = normalizeText(combined);
   const profile = PROFILES.find((item) => item.test.test(text));
   const templateId = profile?.template || STYLE_HINTS.find((item) => item.test.test(text))?.id || 'rock';
   const template = TEMPLATES.find((item) => item.id === templateId) || TEMPLATES.find((item) => item.id === 'rock');
@@ -358,7 +406,7 @@ export function generateLocal(description, currentPreset) {
 
   preset.name = (profile?.name || titleFromDescription(description)).slice(0, 12);
   preset.slot = currentPreset?.slot || 'U01';
-  applyModifiers(preset, description, notes, { skipTone: Boolean(profile) });
+  applyModifiers(preset, combined, notes, { skipTone: Boolean(profile) });
 
   return {
     preset: normalizePreset(preset),
@@ -385,10 +433,11 @@ function catalogDescription() {
   return lines.join('\n');
 }
 
-function buildMessages(description, currentPreset) {
+function buildMessages(description, currentPreset, videoHint = '') {
   const system = [
     'Você é um engenheiro de timbre para o Mooer GE100 clássico (2015).',
     'Traduza a descrição do usuário em um preset executável no pedal.',
+    'Se o usuário informar um vídeo, use apenas título e canal recebidos; você NÃO tem acesso ao áudio nem ao vídeo.',
     'Responda APENAS com um objeto JSON válido, sem markdown e sem texto fora do JSON.',
     'Formato exato: {"name":"...","exp":"...","explanation":"...","modules":{"fx":{"type":"...","enabled":true,"params":{"...":50}},"ds":{...},"amp":{...},"ns":{...},"eq":{...},"mod":{...},"dly":{...},"rev":{...}}}',
     'Use somente os 8 módulos e os tipos do catálogo. Não invente tipos nem parâmetros.',
@@ -403,6 +452,7 @@ function buildMessages(description, currentPreset) {
 
   const user = [
     `Descrição do som desejado: ${description}`,
+    ...(videoHint ? [`Metadados do vídeo informado (sem áudio): ${videoHint}`] : []),
     `Preset atual no editor (referência; você pode mudar tudo): ${JSON.stringify({
       name: currentPreset?.name,
       exp: currentPreset?.exp,
@@ -425,7 +475,7 @@ function extractJson(content) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-export async function generateRemote(description, { provider, model, key, currentPreset }) {
+export async function generateRemote(description, { provider, model, key, currentPreset, videoHint = '' }) {
   const meta = AI_PROVIDERS[provider];
   if (!meta?.endpoint) throw new Error('Provedor de IA inválido.');
   if (meta.requiresKey && !key) throw new Error('Informe a chave da API para usar este provedor.');
@@ -433,6 +483,7 @@ export async function generateRemote(description, { provider, model, key, curren
   const headers = { 'Content-Type': 'application/json' };
   // O modo anônimo do OVH rejeita qualquer header Authorization.
   if (meta.requiresKey && key) headers.Authorization = `Bearer ${key}`;
+  const usedModel = model || meta.models[0]?.id || '';
 
   let response;
   try {
@@ -440,10 +491,10 @@ export async function generateRemote(description, { provider, model, key, curren
       method: 'POST',
       headers,
       body: JSON.stringify({
-        model: model || meta.models[0]?.id,
+        model: usedModel,
         temperature: 0.4,
         max_tokens: 2000,
-        messages: buildMessages(description, currentPreset),
+        messages: buildMessages(description, currentPreset, videoHint),
       }),
     });
   } catch (err) {
@@ -470,5 +521,6 @@ export async function generateRemote(description, { provider, model, key, curren
     preset: normalizePreset({ ...parsed, slot: currentPreset?.slot || 'U01' }),
     explanation: typeof parsed.explanation === 'string' ? parsed.explanation : 'Preset sugerido pela IA.',
     source: provider,
+    model: usedModel,
   };
 }
