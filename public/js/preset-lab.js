@@ -184,6 +184,7 @@ function setupAiGenerator() {
     saveAiSettings(aiSettings);
   });
   refs.aiGenerate.addEventListener('click', generatePreset);
+  refs.aiResult.addEventListener('click', onAiResultClick);
   document.querySelectorAll('.ai-example').forEach((btn) => {
     btn.addEventListener('click', () => {
       refs.aiPrompt.value = btn.dataset.prompt || '';
@@ -230,6 +231,7 @@ function renderAiResult(result, videoNote = '') {
   const used = result.source === 'local'
     ? 'IA usada: nenhuma — gerador offline por regras'
     : `IA usada: ${AI_PROVIDERS[result.source]?.label || result.source}${result.model ? ` · ${result.model}` : ''}`;
+  const name = result.name || preset.name;
   const videoLine = videoNote ? `<div class="ai-video-info">${escapeHtml(videoNote)}</div>` : '';
   const attemptedLine = result.attempted
     ? `<div class="ai-video-info">Tentativa: ${escapeHtml(AI_PROVIDERS[result.attempted]?.label || result.attempted)} — falhou; resultado final veio do modo offline.</div>`
@@ -238,8 +240,20 @@ function renderAiResult(result, videoNote = '') {
     <div class="ai-source">${escapeHtml(used)}</div>
     ${attemptedLine}
     ${videoLine}
+    <div class="ai-name-row">
+      <span>Nome para salvar no pedal:</span>
+      <strong>${escapeHtml(name)}</strong>
+      <span class="ai-name-slot">slot ${escapeHtml(preset.slot)}</span>
+      <button class="btn small" id="aiCopyName" type="button" data-name="${escapeHtml(name)}">Copiar nome</button>
+    </div>
     <p class="ai-explain">${escapeHtml(result.explanation)}</p>
     <div class="ai-chain-row">${chain}</div>`;
+}
+
+async function onAiResultClick(event) {
+  const btn = event.target.closest('#aiCopyName');
+  if (!btn) return;
+  await copyText(btn.dataset.name || preset.name, 'Nome copiado. Cole no pedal ao salvar.');
 }
 
 async function generatePreset() {
@@ -286,7 +300,7 @@ async function generatePreset() {
     }
     applyPresetToEditor(result.preset);
     renderAiResult(result, videoNote);
-    toast('Preset gerado e aplicado ao editor.', 'success');
+    toast(`Preset "${result.name || preset.name}" gerado — nome pronto para salvar no pedal.`, 'success');
   } catch (err) {
     if (aiSettings.provider === 'local') {
       refs.aiResult.innerHTML = `<p class="warn">Falha: ${escapeHtml(err?.message || String(err))}</p>`;
@@ -294,11 +308,12 @@ async function generatePreset() {
     } else {
       const reason = err?.message || String(err);
       const fallback = generateLocal(description, preset, videoHint);
+      fallback.name = fallback.name || preset.name;
       fallback.attempted = aiSettings.provider;
       fallback.explanation = `IA indisponível (${reason}). Usei o gerador offline: ${fallback.explanation}`;
       applyPresetToEditor(fallback.preset);
       renderAiResult(fallback, videoNote);
-      toast('IA indisponível; preset offline aplicado.', 'error');
+      toast(`IA indisponível; preset offline "${fallback.name}" aplicado.`, 'error');
     }
   } finally {
     refs.aiGenerate.disabled = false;
@@ -557,7 +572,7 @@ function renderGuide() {
         </div>
         <ol class="guide-list">
           <li>Pressione <code>SAVE</code>.</li>
-          <li>Edite o nome com <code>VALUE</code> (ou mantenha) e pressione <code>SAVE</code> de novo.</li>
+          <li>Digite exatamente <b>${escapeHtml(preset.name)}</b> com <code>VALUE</code> e pressione <code>SAVE</code> de novo.</li>
           <li>Escolha o slot <b>${escapeHtml(preset.slot)}</b> e confirme.</li>
           <li>Em <code>PEDAL</code>, selecione <b>${escapeHtml(preset.exp)}</b> como alvo do pedal de expressão.</li>
           <li>Confira os LEDs: aceso = módulo ligado, apagado = desligado.</li>
@@ -607,9 +622,7 @@ function renderGuide() {
   }
 }
 
-async function copyRecipe() {
-  const text = buildRecipeText(preset);
-
+async function copyText(text, message) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -624,5 +637,9 @@ async function copyRecipe() {
     area.remove();
   }
 
-  toast('Receita copiada. Cole no celular ou no bloco de notas.', 'success');
+  toast(message, 'success');
+}
+
+async function copyRecipe() {
+  await copyText(buildRecipeText(preset), 'Receita copiada. Cole no celular ou no bloco de notas.');
 }

@@ -303,6 +303,17 @@ function titleFromDescription(description) {
   return (words.join(' ') || 'MEU TOM').toUpperCase().slice(0, 12);
 }
 
+// Nome sempre pronto para digitar no pedal: sem acento, sem símbolo, maiúsculo e curto.
+export function cleanPresetName(raw, description = '') {
+  const safe = normalizeText(raw)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .toUpperCase()
+    .slice(0, 12)
+    .trim();
+  return safe || titleFromDescription(description);
+}
+
 function applyModifiers(preset, description, notes, { skipTone = false } = {}) {
   const text = normalizeText(description);
   const has = (re) => re.test(text);
@@ -425,12 +436,14 @@ export function generateLocal(description, currentPreset, videoHint = '') {
     notes.push(`Base ${template.label.toLowerCase()} escolhida a partir da descrição.`);
   }
 
-  preset.name = (profile?.name || titleFromDescription(description)).slice(0, 12);
+  const name = cleanPresetName(profile?.name || titleFromDescription(description), description);
+  preset.name = name;
   preset.slot = currentPreset?.slot || 'U01';
   applyModifiers(preset, combined, notes, { skipTone: Boolean(profile) });
 
   return {
     preset: normalizePreset(preset),
+    name,
     explanation: notes.join(' '),
     source: 'local',
   };
@@ -463,7 +476,7 @@ function buildMessages(description, currentPreset, videoHint = '') {
     'Formato exato: {"name":"...","exp":"...","explanation":"...","modules":{"fx":{"type":"...","enabled":true,"params":{"...":50}},"ds":{...},"amp":{...},"ns":{...},"eq":{...},"mod":{...},"dly":{...},"rev":{...}}}',
     'Use somente os 8 módulos e os tipos do catálogo. Não invente tipos nem parâmetros.',
     'Valores de parâmetro: inteiros de 0 a 100.',
-    'name: até 12 caracteres, maiúsculas, sem acentos.',
+    'name: até 12 caracteres, maiúsculas, sem acentos, sem símbolos — será digitado no display do pedal.',
     'exp: VOLUME, WAH, GAIN, MOD, REVERB, OCTAVE UP ou OCTAVE DOWN.',
     'explanation: 1 a 3 frases em português explicando as escolhas.',
     'Se o usuário citar um artista, traduza o timbre conhecido para os módulos disponíveis; não tente copiar um preset proprietário.',
@@ -539,8 +552,10 @@ export async function generateRemote(description, { provider, model, key, curren
   if (!parsed.modules || typeof parsed.modules !== 'object') {
     throw new Error('A IA não devolveu os módulos do preset. Tente outra descrição.');
   }
+  const name = cleanPresetName(parsed.name, description);
   return {
-    preset: normalizePreset({ ...parsed, slot: currentPreset?.slot || 'U01' }),
+    preset: normalizePreset({ ...parsed, name, slot: currentPreset?.slot || 'U01' }),
+    name,
     explanation: typeof parsed.explanation === 'string' ? parsed.explanation : 'Preset sugerido pela IA.',
     source: provider,
     model: usedModel,

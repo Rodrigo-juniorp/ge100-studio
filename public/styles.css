@@ -282,7 +282,21 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .ai-result { margin-top: .8rem; font-size: .84rem; min-height: 1.2rem; }
 .ai-source { font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: var(--accent-2); }
 .ai-video-info { margin-top: .25rem; color: var(--muted); font-size: .78rem; }
-.ai-explain { color: var(--text); margin: .3rem 0 0; line-height: 1.55; }
+.ai-name-row {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+  margin-top: .55rem;
+  padding: .45rem .6rem;
+  border: 1px solid rgba(255, 159, 28, .35);
+  border-radius: 9px;
+  background: rgba(255, 159, 28, .07);
+}
+.ai-name-row strong { color: var(--accent-2); font-size: .95rem; letter-spacing: .04em; }
+.ai-name-slot { color: var(--muted); font-size: .74rem; }
+.ai-name-row .btn { margin-left: auto; }
+.ai-explain { color: var(--text); margin: .55rem 0 0; line-height: 1.55; }
 .ai-chain-row { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .55rem; }
 .ai-chain-row span {
   border: 1px solid var(--line);
