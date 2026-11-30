@@ -150,6 +150,24 @@ const PROFILES = [
     },
   },
   {
+    id: 'worship-metal',
+    test: /worship|louvor|adoracao|metal crist|cristao|gospel metal|metal gospel/i,
+    name: 'WORSHIP MTL',
+    template: 'metal',
+    exp: 'REVERB',
+    explanation: 'Ganho tight de metal com gate cerrado e graves controlados, combinado com delay e reverb de igreja para dar o espaço do worship. EXP em REVERB para swells.',
+    modules: {
+      fx: { type: 'Compressor', enabled: true, params: { Volume: 58, Attack: 22, Sustain: 48 } },
+      ds: { type: 'Metal Club', enabled: true, params: { Volume: 64, Gain: 48, Tone: 62 } },
+      amp: { type: 'USA Black', enabled: true, params: { Level: 60, Gain: 70, Low: 40, High: 65 } },
+      ns: { enabled: true, params: { Threshold: 48 } },
+      eq: { enabled: true, params: { 160: 42, 800: 58, '3.2K': 64 } },
+      mod: { enabled: false },
+      dly: { type: 'Digital', enabled: true, params: { Time: 42, Feedback: 28, Level: 26 } },
+      rev: { type: 'Church', enabled: true, params: { Decay: 74, Level: 36 } },
+    },
+  },
+  {
     id: 'metallica',
     test: /metallica|thrash|slayer|iron maiden|megadeth/i,
     name: 'THRASH',
@@ -334,9 +352,12 @@ function applyModifiers(preset, description, notes, { skipTone = false } = {}) {
   if (has(/sem reverb|bem seco|totalmente seco/)) {
     rev.enabled = false;
     notes.push('reverb desligado');
-  } else if (has(/muito reverb|reverb grande|catedral|igreja|hall/)) {
-    setType(preset, 'rev', 'Hall', { Decay: 68, Level: 34 });
-    notes.push('reverb de hall com decay longo');
+  } else if (has(/muito reverb|reverb grande|catedral|igreja|church|hall/) && rev.type !== 'Church') {
+    const church = has(/igreja|church|catedral/);
+    setType(preset, 'rev', church ? 'Church' : 'Hall', church
+      ? { Decay: 74, Level: 36 }
+      : { Decay: 68, Level: 34 });
+    notes.push(church ? 'reverb de igreja com decay longo' : 'reverb de hall com decay longo');
   }
 
   if (has(/sem delay|sem eco/)) {
@@ -446,6 +467,7 @@ function buildMessages(description, currentPreset, videoHint = '') {
     'exp: VOLUME, WAH, GAIN, MOD, REVERB, OCTAVE UP ou OCTAVE DOWN.',
     'explanation: 1 a 3 frases em português explicando as escolhas.',
     'Se o usuário citar um artista, traduza o timbre conhecido para os módulos disponíveis; não tente copiar um preset proprietário.',
+    'Para estilos híbridos (ex.: "worship metálico"), combine características em vez de escolher só um estilo: ganho e noise gate de metal com delay e reverb de igreja, mantendo definição nos médios.',
     'Catálogo do GE100:',
     catalogDescription(),
   ].join('\n');
