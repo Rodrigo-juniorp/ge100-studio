@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Guitarra virtual — teste de sinal | GE100 Studio</title>
 <style>
   :root {
@@ -115,6 +116,15 @@
   .warn strong { color: var(--text); }
   .status { font-size: .78rem; color: var(--muted); }
   .status.is-on { color: var(--good); }
+  .band { display: grid; grid-template-columns: 62px 1fr 56px; gap: .5rem; align-items: center; font-size: .76rem; color: var(--muted); margin-top: .35rem; }
+  .band .bar { height: 8px; border-radius: 999px; background: #0a0c12; border: 1px solid var(--line-soft); overflow: hidden; }
+  .band .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--accent-2)); transition: width .08s linear; }
+  .band .val { text-align: right; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+  .fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line-soft); }
+  @media (max-width: 760px) { .fx-grid { grid-template-columns: 1fr; } }
+  .fx-ctrl { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; font-size: .76rem; color: var(--muted); margin-top: .45rem; }
+  .fx-ctrl input[type=range] { grid-column: 1 / -1; width: 100%; }
+  .fx-ctrl output { color: var(--accent-2); font-variant-numeric: tabular-nums; }
   kbd { background: #10141c; border: 1px solid var(--line); border-radius: 5px; padding: .05rem .35rem; font-size: .75rem; }
   .footer { color: var(--muted-2); font-size: .72rem; text-align: center; margin-top: 1.4rem; }
 </style>
@@ -229,6 +239,37 @@
     <p class="hint" id="pedalHelp" style="margin-top:.6rem;">
       Ligue a <strong>saída verde</strong> do PC na <strong>entrada INPUT</strong> do pedal (cabo P2→P10) e a <strong>saída do pedal</strong> na <strong>entrada azul</strong> do PC. O monitor só mostra o nível — para ouvir, use fone no pedal ou o "Ouvir este dispositivo" do Windows.
     </p>
+
+    <div class="fx-grid">
+      <div>
+        <h2>Análise do timbre</h2>
+        <p class="sub">Toque no pedal para o app medir o perfil do som.</p>
+        <div class="band"><span>Graves</span><div class="bar"><div id="bandLow"></div></div><span class="val" id="bandLowDb">—</span></div>
+        <div class="band"><span>Médios</span><div class="bar"><div id="bandMid"></div></div><span class="val" id="bandMidDb">—</span></div>
+        <div class="band"><span>Agudos</span><div class="bar"><div id="bandHigh"></div></div><span class="val" id="bandHighDb">—</span></div>
+        <div class="row" style="margin-top:.7rem;">
+          <span class="hint">Distorção estimada: <strong id="driveEst">—</strong></span>
+          <span class="hint">Rastro estimado: <strong id="revEst">—</strong></span>
+        </div>
+      </div>
+      <div>
+        <h2>Efeitos na guitarra virtual</h2>
+        <p class="sub">Aproximação: EQ + drive + reverb gerados no navegador.</p>
+        <div class="fx-ctrl"><label for="fxLow">Graves (160 Hz)</label><output id="fxLowOut">0 dB</output><input id="fxLow" type="range" min="-12" max="12" value="0" step="1"></div>
+        <div class="fx-ctrl"><label for="fxMid">Médios (800 Hz)</label><output id="fxMidOut">0 dB</output><input id="fxMid" type="range" min="-12" max="12" value="0" step="1"></div>
+        <div class="fx-ctrl"><label for="fxHigh">Agudos (3,2 kHz)</label><output id="fxHighOut">0 dB</output><input id="fxHigh" type="range" min="-12" max="12" value="0" step="1"></div>
+        <div class="fx-ctrl"><label for="fxDrive">Drive</label><output id="fxDriveOut">0%</output><input id="fxDrive" type="range" min="0" max="100" value="0" step="1"></div>
+        <div class="fx-ctrl"><label for="fxReverb">Reverb</label><output id="fxReverbOut">0%</output><input id="fxReverb" type="range" min="0" max="100" value="0" step="1"></div>
+        <div class="row" style="margin-top:.7rem;">
+          <button id="fxApply" class="btn primary" type="button" disabled>Usar análise</button>
+          <button id="fxToggle" class="btn" type="button" disabled>Ativar efeitos</button>
+          <button id="fxReset" class="btn" type="button" disabled>Limpar</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="cloneHelp" style="margin-top:.8rem;">
+      <strong>Para medir o pedal:</strong> coloque a ponta P10 na <strong>OUTPUT/PHONES</strong> do pedal (não na INPUT) e o P2 na entrada azul do PC. Toque sua guitarra no pedal, deixe o monitor capturar alguns segundos e clique em <strong>"Usar análise"</strong>. O perfil será aplicado à guitarra virtual aqui do navegador. É uma aproximação por medição de espectro, não uma cópia do DSP do GE100.
+    </p>
   </section>
 
   <p class="footer">GE100 Studio · guitarra virtual para teste de sinal · o áudio é gerado no seu navegador, nada é enviado para a internet.</p>
@@ -267,6 +308,30 @@
     meterState: document.getElementById('meterState'),
   };
 
+  const fxRefs = {
+    low: document.getElementById('fxLow'),
+    mid: document.getElementById('fxMid'),
+    high: document.getElementById('fxHigh'),
+    drive: document.getElementById('fxDrive'),
+    reverb: document.getElementById('fxReverb'),
+    lowOut: document.getElementById('fxLowOut'),
+    midOut: document.getElementById('fxMidOut'),
+    highOut: document.getElementById('fxHighOut'),
+    driveOut: document.getElementById('fxDriveOut'),
+    reverbOut: document.getElementById('fxReverbOut'),
+    apply: document.getElementById('fxApply'),
+    toggle: document.getElementById('fxToggle'),
+    reset: document.getElementById('fxReset'),
+    bandLow: document.getElementById('bandLow'),
+    bandMid: document.getElementById('bandMid'),
+    bandHigh: document.getElementById('bandHigh'),
+    bandLowDb: document.getElementById('bandLowDb'),
+    bandMidDb: document.getElementById('bandMidDb'),
+    bandHighDb: document.getElementById('bandHighDb'),
+    driveEst: document.getElementById('driveEst'),
+    revEst: document.getElementById('revEst'),
+  };
+
   let ctx = null;
   let master = null;
   let comp = null;
@@ -275,8 +340,145 @@
   let raf = 0;
   let riffTimer = 0;
   let running = false;
+  let fx = null;
+  let fxEnabled = false;
+
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+  function blankAnalysis() {
+    return { low: -4.5, mid: -3.0, high: -7.5, crest: 12, tail: 0, count: 0, startedAt: 0, ready: false };
+  }
+  let analysis = blankAnalysis();
+  let tailActive = false;
+  let tailPeak = 0;
+  let tailStart = 0;
 
   function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function makeDriveCurve(amount) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    if (amount <= 0.001) {
+      for (let i = 0; i < n; i += 1) curve[i] = (i / (n - 1)) * 2 - 1;
+      return curve;
+    }
+    const gain = 1 + amount * 9;
+    const norm = Math.tanh(gain);
+    for (let i = 0; i < n; i += 1) {
+      const x = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * gain) / norm;
+    }
+    return curve;
+  }
+
+  function makeImpulse(context, seconds, decay) {
+    const rate = context.sampleRate;
+    const len = Math.max(1, Math.floor(rate * seconds));
+    const buffer = context.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < len; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      }
+    }
+    return buffer;
+  }
+
+  function buildFxChain(destination) {
+    const input = ctx.createGain();
+
+    const bypass = ctx.createGain();
+    bypass.gain.value = 1;
+    input.connect(bypass);
+    bypass.connect(destination);
+
+    const drive = ctx.createWaveShaper();
+    drive.oversample = '4x';
+    drive.curve = makeDriveCurve(0);
+
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowshelf';
+    low.frequency.value = 160;
+    low.gain.value = 0;
+    const mid = ctx.createBiquadFilter();
+    mid.type = 'peaking';
+    mid.frequency.value = 800;
+    mid.Q.value = 1;
+    mid.gain.value = 0;
+    const high = ctx.createBiquadFilter();
+    high.type = 'highshelf';
+    high.frequency.value = 3200;
+    high.gain.value = 0;
+
+    const dry = ctx.createGain();
+    dry.gain.value = 1;
+    const wet = ctx.createGain();
+    wet.gain.value = 0;
+    const verb = ctx.createConvolver();
+    verb.buffer = makeImpulse(ctx, 2.2, 2.6);
+    const output = ctx.createGain();
+    output.gain.value = 0;
+
+    input.connect(drive);
+    drive.connect(low);
+    low.connect(mid);
+    mid.connect(high);
+    high.connect(dry);
+    dry.connect(output);
+    high.connect(verb);
+    verb.connect(wet);
+    wet.connect(output);
+    output.connect(destination);
+
+    return { input, bypass, drive, low, mid, high, wet, output };
+  }
+
+  function updateFxControls() {
+    fxRefs.lowOut.textContent = fxRefs.low.value + ' dB';
+    fxRefs.midOut.textContent = fxRefs.mid.value + ' dB';
+    fxRefs.highOut.textContent = fxRefs.high.value + ' dB';
+    fxRefs.driveOut.textContent = fxRefs.drive.value + '%';
+    fxRefs.reverbOut.textContent = fxRefs.reverb.value + '%';
+    if (!fx) return;
+    fx.low.gain.value = Number(fxRefs.low.value);
+    fx.mid.gain.value = Number(fxRefs.mid.value);
+    fx.high.gain.value = Number(fxRefs.high.value);
+    fx.drive.curve = makeDriveCurve(Number(fxRefs.drive.value) / 100);
+    fx.wet.gain.value = Number(fxRefs.reverb.value) / 100 * 0.55;
+  }
+
+  function enableFx(on) {
+    fxEnabled = on;
+    fxRefs.toggle.textContent = on ? 'Desativar efeitos' : 'Ativar efeitos';
+    fxRefs.toggle.classList.toggle('is-active', on);
+    if (!fx) return;
+    fx.bypass.gain.value = on ? 0 : 1;
+    fx.output.gain.value = on ? 1 : 0;
+  }
+
+  function applyAnalysis() {
+    if (!ensureAudio() || !fx || !analysis.ready) return;
+    const ref = { low: -4.5, mid: -3.0, high: -7.5 };
+    fxRefs.low.value = Math.round(clamp(ref.low - analysis.low, -12, 12));
+    fxRefs.mid.value = Math.round(clamp(ref.mid - analysis.mid, -12, 12));
+    fxRefs.high.value = Math.round(clamp(ref.high - analysis.high, -12, 12));
+    fxRefs.drive.value = Math.round(clamp((12 - analysis.crest) / 9, 0, 1) * 100);
+    fxRefs.reverb.value = Math.round(clamp((analysis.tail - 0.08) / 1.6, 0, 1) * 100);
+    updateFxControls();
+    enableFx(true);
+    refs.meterState.textContent = 'efeitos do pedal aplicados';
+    refs.meterState.style.color = '';
+  }
+
+  function resetFx() {
+    fxRefs.low.value = 0;
+    fxRefs.mid.value = 0;
+    fxRefs.high.value = 0;
+    fxRefs.drive.value = 0;
+    fxRefs.reverb.value = 0;
+    updateFxControls();
+    enableFx(false);
+  }
 
   function ensureAudio() {
     if (ctx) return true;
@@ -298,15 +500,22 @@
       hp.type = 'highpass';
       hp.frequency.value = 70;
       hp.Q.value = 0.7;
-      master.connect(hp);
       hp.connect(comp);
+
+      fx = buildFxChain(hp);
+      master.connect(fx.input);
 
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.5;
       comp.connect(analyser);
       meterData = new Float32Array(analyser.fftSize);
-      window.guitarDebug = { ctx, analyser };
+      window.guitarDebug = { ctx, analyser, fx, getAnalysis: () => analysis, applyAnalysis, enableFx };
+
+      updateFxControls();
+      enableFx(false);
+      fxRefs.toggle.disabled = false;
+      fxRefs.reset.disabled = false;
 
       running = true;
       refs.power.textContent = 'Áudio ligado';
@@ -512,6 +721,7 @@
   let inStream = null;
   let inAnalyser = null;
   let inData = null;
+  let inFreqData = null;
   let inRaf = 0;
   let inRunning = false;
   let inLastSignal = 0;
@@ -566,8 +776,22 @@
       const source = inCtx.createMediaStreamSource(stream);
       inAnalyser = inCtx.createAnalyser();
       inAnalyser.fftSize = 2048;
+      inAnalyser.smoothingTimeConstant = 0.7;
       source.connect(inAnalyser);
       inData = new Float32Array(inAnalyser.fftSize);
+      inFreqData = new Float32Array(inAnalyser.frequencyBinCount);
+      window.pedalDebug = { inCtx, inAnalyser };
+
+      analysis = blankAnalysis();
+      tailActive = false;
+      tailPeak = 0;
+      fxRefs.apply.disabled = true;
+      fxRefs.driveEst.textContent = '—';
+      fxRefs.revEst.textContent = '—';
+      ['Low', 'Mid', 'High'].forEach((band) => {
+        fxRefs['band' + band].style.width = '0%';
+        fxRefs['band' + band + 'Db'].textContent = '—';
+      });
 
       inRunning = true;
       inLastSignal = performance.now();
@@ -595,6 +819,13 @@
     inCtx = null;
     inAnalyser = null;
     inData = null;
+    inFreqData = null;
+    window.pedalDebug = null;
+    analysis = blankAnalysis();
+    tailActive = false;
+    fxRefs.apply.disabled = true;
+    fxRefs.driveEst.textContent = '—';
+    fxRefs.revEst.textContent = '—';
     pedal.monitor.textContent = 'Ativar monitor';
     pedal.monitor.classList.remove('is-active');
     pedal.state.textContent = 'monitor desligado';
@@ -607,7 +838,12 @@
     if (!inRunning || !inAnalyser) return;
     inAnalyser.getFloatTimeDomainData(inData);
     let sum = 0;
-    for (let i = 0; i < inData.length; i += 1) sum += inData[i] * inData[i];
+    let peak = 0;
+    for (let i = 0; i < inData.length; i += 1) {
+      sum += inData[i] * inData[i];
+      const abs = Math.abs(inData[i]);
+      if (abs > peak) peak = abs;
+    }
     const rms = Math.sqrt(sum / inData.length);
     const db = 20 * Math.log10(Math.max(rms, 1e-7));
     pedal.fill.style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)).toFixed(1) + '%';
@@ -625,10 +861,96 @@
       pedal.state.textContent = 'sem sinal';
       pedal.state.className = 'status';
     }
+
+    if (inFreqData && db > -45) {
+      inAnalyser.getFloatFrequencyData(inFreqData);
+      const binHz = inCtx.sampleRate / inAnalyser.fftSize;
+      const bandPower = (from, to) => {
+        let power = 0;
+        let count = 0;
+        const start = Math.max(0, Math.floor(from / binHz));
+        const end = Math.min(inFreqData.length - 1, Math.ceil(to / binHz));
+        for (let i = start; i <= end; i += 1) {
+          if (Number.isFinite(inFreqData[i])) {
+            power += Math.pow(10, inFreqData[i] / 10);
+            count += 1;
+          }
+        }
+        return count ? power / count : 1e-12;
+      };
+      const pLow = bandPower(70, 250);
+      const pMid = bandPower(250, 2000);
+      const pHigh = bandPower(2000, 8000);
+      const total = pLow + pMid + pHigh;
+      if (total > 0) {
+        const rel = (p) => 10 * Math.log10(Math.max(p / total, 1e-9));
+        const lowDb = rel(pLow);
+        const midDb = rel(pMid);
+        const highDb = rel(pHigh);
+        if (analysis.count === 0) {
+          analysis.startedAt = now;
+          analysis.low = lowDb;
+          analysis.mid = midDb;
+          analysis.high = highDb;
+        } else {
+          const alpha = 0.04;
+          analysis.low += (lowDb - analysis.low) * alpha;
+          analysis.mid += (midDb - analysis.mid) * alpha;
+          analysis.high += (highDb - analysis.high) * alpha;
+        }
+        const crestDb = 20 * Math.log10(Math.max(peak / Math.max(rms, 1e-7), 1));
+        if (analysis.count === 0) analysis.crest = crestDb;
+        else analysis.crest += (crestDb - analysis.crest) * 0.04;
+        analysis.count += 1;
+
+        const setBand = (bar, label, value) => {
+          bar.style.width = clamp(((value + 18) / 18) * 100, 0, 100).toFixed(1) + '%';
+          label.textContent = value.toFixed(1) + ' dB';
+        };
+        setBand(fxRefs.bandLow, fxRefs.bandLowDb, analysis.low);
+        setBand(fxRefs.bandMid, fxRefs.bandMidDb, analysis.mid);
+        setBand(fxRefs.bandHigh, fxRefs.bandHighDb, analysis.high);
+
+        // Rastro: tempo entre o pico e o silêncio indica presença de reverb.
+        if (db > -28) {
+          tailPeak = db;
+          tailStart = now;
+          tailActive = true;
+        } else if (tailActive && tailPeak > -28 && db < -40) {
+          const elapsed = (now - tailStart) / 1000;
+          if (elapsed > 0.03 && elapsed < 5) {
+            analysis.tail = analysis.tail ? analysis.tail * 0.6 + elapsed * 0.4 : elapsed;
+          }
+          tailActive = false;
+          tailPeak = 0;
+        }
+
+        if (analysis.count > 8 && now - analysis.startedAt > 700) {
+          analysis.ready = true;
+          fxRefs.apply.disabled = false;
+          fxRefs.driveEst.textContent = Math.round(clamp((12 - analysis.crest) / 9, 0, 1) * 100) + '%';
+          fxRefs.revEst.textContent = analysis.tail > 0.05
+            ? Math.round(clamp((analysis.tail - 0.08) / 1.6, 0, 1) * 100) + '%'
+            : 'baixo';
+        }
+      }
+    }
     inRaf = requestAnimationFrame(monitorLoop);
   }
 
   pedal.monitor.addEventListener('click', startPedalMonitor);
+  fxRefs.apply.addEventListener('click', applyAnalysis);
+  fxRefs.reset.addEventListener('click', resetFx);
+  fxRefs.toggle.addEventListener('click', () => {
+    if (!ensureAudio()) return;
+    enableFx(!fxEnabled);
+  });
+  ['low', 'mid', 'high', 'drive', 'reverb'].forEach((key) => {
+    fxRefs[key].addEventListener('input', () => {
+      updateFxControls();
+      if (!fxEnabled) enableFx(true);
+    });
+  });
   fillPedalInputs();
 
   // atalhos 1-6 para as cordas

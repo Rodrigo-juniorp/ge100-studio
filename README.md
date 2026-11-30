@@ -46,7 +46,7 @@ Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0�
 - **Analisar agora** compara o balanço das bandas com um alvo (Clean, Blues, Rock, Metal, Lead) e sugere ajustes de knobs (AMP Low/High, EQ 160/800/3.2K, compressor, noise gate).
 - Grava 5 segundos em `.webm`.
 - Gera sinais de teste: 1 kHz, ruído branco e sweep 20 Hz–20 kHz (saída verde do PC → INPUT do pedal, volume baixo).
-- **Guitarra virtual** (`guitar-test.html`): 6 cordas, 10 acordes e riff automático com medidor de saída, para testar o line-in sem instrumento físico.
+- **Guitarra virtual** (`guitar-test.html`): 6 cordas, 10 acordes e riff automático com medidor de saída, para testar o line-in sem instrumento físico. O **Monitor do pedal** mede o que o GE100 devolve pelo line-in e estima balanço de bandas, distorção e rastro; **"Usar análise"** aplica uma cadeia aproximada de EQ (160 Hz / 800 Hz / 3,2 kHz) + drive + reverb à guitarra virtual, com sliders para ajuste fino. Não é uma cópia do DSP do pedal.
 
 ### 3. Hardware Lab
 
