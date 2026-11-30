@@ -80,6 +80,7 @@ export function initPresetLab() {
   refs.aiModelField = document.getElementById('aiModelField');
   refs.aiKey = document.getElementById('aiKey');
   refs.aiKeyField = document.getElementById('aiKeyField');
+  refs.aiKeyStatus = document.getElementById('aiKeyStatus');
   refs.aiKeyHelp = document.getElementById('aiKeyHelp');
   refs.aiVideoUrl = document.getElementById('aiVideoUrl');
   refs.aiPrompt = document.getElementById('aiPrompt');
@@ -179,9 +180,12 @@ function setupAiGenerator() {
     aiSettings.model = refs.aiModel.value;
     saveAiSettings(aiSettings);
   });
-  refs.aiKey.addEventListener('change', () => {
-    aiSettings.key = refs.aiKey.value.trim();
-    saveAiSettings(aiSettings);
+  refs.aiKey.addEventListener('input', persistAiKey);
+  refs.aiKey.addEventListener('change', persistAiKey);
+  refs.aiKey.addEventListener('blur', persistAiKey);
+  window.addEventListener('pagehide', persistAiKey);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) persistAiKey();
   });
   refs.aiGenerate.addEventListener('click', generatePreset);
   refs.aiResult.addEventListener('click', onAiResultClick);
@@ -193,6 +197,22 @@ function setupAiGenerator() {
   });
 
   refreshAiProvider();
+}
+
+// A chave é salva enquanto o usuário digita, não só quando o campo perde o foco.
+function persistAiKey() {
+  aiSettings.key = refs.aiKey.value.trim();
+  saveAiSettings(aiSettings);
+  updateKeyStatus();
+}
+
+function updateKeyStatus() {
+  if (!refs.aiKeyStatus) return;
+  const needsKey = Boolean(AI_PROVIDERS[aiSettings.provider]?.requiresKey);
+  refs.aiKeyStatus.hidden = !needsKey;
+  const saved = Boolean(aiSettings.key);
+  refs.aiKeyStatus.textContent = saved ? 'Chave salva neste navegador ✓' : 'Chave não salva';
+  refs.aiKeyStatus.classList.toggle('is-ok', saved);
 }
 
 function refreshAiProvider() {
@@ -211,6 +231,7 @@ function refreshAiProvider() {
     aiSettings.model = meta.models[0]?.id || '';
   }
   refs.aiKey.value = aiSettings.key;
+  updateKeyStatus();
 
   const videoNote = ' Se houver link de vídeo, usamos só o título e o canal, nunca o áudio.';
   if (!online) {
@@ -266,6 +287,8 @@ async function generatePreset() {
     refs.aiPrompt.focus();
     return;
   }
+
+  persistAiKey();
 
   let videoNote = '';
   let videoHint = '';

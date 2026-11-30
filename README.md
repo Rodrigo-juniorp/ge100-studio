@@ -37,6 +37,7 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 - Copia a receita em texto puro (útil para levar no celular) e imprime.
 - Salva/carrega preset individual em JSON.
 - O preset atual fica salvo no `localStorage` do navegador.
+- A chave da IA é gravada automaticamente enquanto você digita (e com uma cópia de segurança local), sem exibir o valor: o selo **“Chave salva neste navegador ✓”** confirma a persistência. Ela continua indo apenas do navegador direto ao provedor.
 
 Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
 

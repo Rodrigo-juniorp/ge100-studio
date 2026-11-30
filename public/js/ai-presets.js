@@ -9,6 +9,7 @@ import {
 } from './catalog.js';
 
 const SETTINGS_KEY = 'ge100-studio:ai-settings:v1';
+const KEY_BACKUP_KEY = 'ge100-studio:ai-key-backup:v1';
 
 export const AI_PROVIDERS = {
   local: {
@@ -53,26 +54,43 @@ export const AI_PROVIDERS = {
 
 export function loadAiSettings() {
   const fallback = { provider: 'local', model: 'openai/gpt-oss-20b', key: '' };
+  let data = {};
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return fallback;
-    const data = JSON.parse(raw);
-    const provider = AI_PROVIDERS[data.provider] ? data.provider : 'local';
-    return {
-      provider,
-      model: typeof data.model === 'string' ? data.model : fallback.model,
-      key: typeof data.key === 'string' ? data.key : '',
-    };
+    if (raw) data = JSON.parse(raw) || {};
   } catch {
-    return fallback;
+    // config corrompida: começa do fallback, mas ainda tenta recuperar a chave
   }
+
+  let key = typeof data.key === 'string' ? data.key : '';
+  if (!key) {
+    // segurança extra: se o localStorage falhou, a chave pode estar no backup da sessão
+    try {
+      key = sessionStorage.getItem(KEY_BACKUP_KEY) || '';
+    } catch {
+      // storage indisponível
+    }
+  }
+
+  const provider = AI_PROVIDERS[data.provider] ? data.provider : 'local';
+  return {
+    provider,
+    model: typeof data.model === 'string' ? data.model : fallback.model,
+    key,
+  };
 }
 
 export function saveAiSettings(settings) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch {
-    // storage indisponível: a chave vale só para esta sessão
+    // storage indisponível: o backup abaixo ainda pode valer para esta aba
+  }
+  try {
+    if (settings.key) sessionStorage.setItem(KEY_BACKUP_KEY, settings.key);
+    else sessionStorage.removeItem(KEY_BACKUP_KEY);
+  } catch {
+    // storage indisponível
   }
 }
 
