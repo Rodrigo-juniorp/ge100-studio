@@ -46,6 +46,7 @@ Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0�
 - **Analisar agora** compara o balanço das bandas com um alvo (Clean, Blues, Rock, Metal, Lead) e sugere ajustes de knobs (AMP Low/High, EQ 160/800/3.2K, compressor, noise gate).
 - Grava 5 segundos em `.webm`.
 - Gera sinais de teste: 1 kHz, ruído branco e sweep 20 Hz–20 kHz (saída verde do PC → INPUT do pedal, volume baixo).
+- **Guitarra virtual** (`guitar-test.html`): 6 cordas, 10 acordes e riff automático com medidor de saída, para testar o line-in sem instrumento físico.
 
 ### 3. Hardware Lab
 

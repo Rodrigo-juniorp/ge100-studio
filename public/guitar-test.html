@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitarra virtual — teste de sinal | GE100 Studio</title>
+<style>
+  :root {
+    --bg: #07080b;
+    --panel: #0e1117;
+    --panel-2: #12161f;
+    --line: #232a36;
+    --line-soft: #1a202b;
+    --text: #e8ecf4;
+    --muted: #9aa3b2;
+    --muted-2: #6b7486;
+    --accent: #ff9f1c;
+    --accent-2: #ffd166;
+    --blue: #3d8bff;
+    --good: #3ddc97;
+    --bad: #ff5d7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(61, 139, 255, .12), transparent 60%),
+      radial-gradient(700px 400px at 90% 0%, rgba(255, 159, 28, .08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { width: min(1080px, 100% - 2rem); margin: 0 auto; padding: 1.2rem 0 3rem; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: .88rem; margin: .2rem 0 0; }
+  .back { color: var(--muted); font-size: .82rem; text-decoration: none; border: 1px solid var(--line); border-radius: 9px; padding: .45rem .7rem; }
+  .back:hover { color: var(--text); border-color: var(--muted-2); }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+  .panel h2 { font-size: .95rem; margin: 0 0 .2rem; }
+  .panel p { margin: .2rem 0 0; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: #10141c; color: var(--text);
+    border-radius: 9px; padding: .5rem .75rem; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--muted-2); }
+  .btn.primary { background: linear-gradient(145deg, var(--accent-2), var(--accent)); color: #1a1200; border-color: transparent; }
+  .btn.blue { background: linear-gradient(145deg, #8be4ff, var(--blue)); color: #04121f; border-color: transparent; }
+  .btn.is-active { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .hint { color: var(--muted); font-size: .78rem; }
+  .hint strong { color: var(--text); }
+
+  /* guitarra */
+  .guitar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .55rem;
+    margin: .8rem 0 .2rem;
+  }
+  .string {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background: #0b0e14;
+    padding: .55rem .7rem;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .12s ease, background .12s ease, transform .06s ease;
+  }
+  .string:hover { border-color: var(--line); background: #0f131b; }
+  .string:active, .string.is-hit { transform: translateY(1px); border-color: var(--accent); background: #17130a; }
+  .string .note { font-weight: 800; font-size: .95rem; min-width: 2.4rem; color: var(--accent-2); }
+  .string .freq { color: var(--muted-2); font-size: .72rem; min-width: 3.4rem; font-variant-numeric: tabular-nums; }
+  .string .wire {
+    flex: 1; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, #c9d2e2 8%, #c9d2e2 92%, transparent);
+    box-shadow: 0 0 6px rgba(201, 210, 226, .25);
+  }
+  .string:nth-child(1) .wire { height: 1px; opacity: .7; }
+  .string:nth-child(2) .wire { height: 1.3px; opacity: .75; }
+  .string:nth-child(3) .wire { height: 1.6px; opacity: .8; }
+  .string:nth-child(4) .wire { height: 2px; opacity: .85; }
+  .string:nth-child(5) .wire { height: 2.4px; opacity: .9; }
+  .string:nth-child(6) .wire { height: 2.8px; opacity: 1; }
+
+  .chords { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: .45rem; margin-top: .6rem; }
+  .chord { padding: .6rem .4rem; text-align: center; font-weight: 800; letter-spacing: .02em; }
+
+  /* medidor */
+  .meter-wrap { margin-top: .8rem; }
+  .meter {
+    height: 14px; border-radius: 999px; background: #0a0c12; border: 1px solid var(--line-soft);
+    overflow: hidden; position: relative;
+  }
+  .meter > div {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--good), var(--accent-2) 65%, var(--bad));
+    transition: width .06s linear;
+  }
+  .meter-row { display: flex; justify-content: space-between; gap: .5rem; font-size: .72rem; color: var(--muted); margin-top: .25rem; font-variant-numeric: tabular-nums; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .steps { margin: .5rem 0 0 1.1rem; padding: 0; font-size: .84rem; color: var(--muted); }
+  .steps li { margin: .35rem 0; }
+  .steps strong { color: var(--text); }
+  .warn { border-left: 3px solid var(--accent); background: rgba(255, 159, 28, .06); border-radius: 8px; padding: .6rem .75rem; font-size: .82rem; color: var(--muted); }
+  .warn strong { color: var(--text); }
+  .status { font-size: .78rem; color: var(--muted); }
+  .status.is-on { color: var(--good); }
+  kbd { background: #10141c; border: 1px solid var(--line); border-radius: 5px; padding: .05rem .35rem; font-size: .75rem; }
+  .footer { color: var(--muted-2); font-size: .72rem; text-align: center; margin-top: 1.4rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Guitarra <span>virtual</span></h1>
+      <p class="sub">Toque cordas e acordes pela saída do PC para testar o Tone Scope ou a cadeia do GE100.</p>
+    </div>
+    <a class="back" href="index.html">← Voltar ao GE100 Studio</a>
+  </header>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <h2>Instrumento</h2>
+        <p class="sub">Clique nas cordas ou nos acordes. O som sai pela saída de áudio padrão do PC.</p>
+      </div>
+      <div class="row">
+        <button id="power" class="btn primary" type="button">Ligar áudio</button>
+        <button id="riff" class="btn blue" type="button" disabled>Tocar riff de teste</button>
+      </div>
+    </div>
+
+    <div class="guitar" id="guitar" aria-label="Cordas da guitarra">
+      <div class="string" data-string="0" role="button" tabindex="0" aria-label="Corda E2">
+        <span class="note">E2</span><span class="freq">82.41 Hz</span><span class="wire"></span>
+      </div>
+      <div class="string" data-string="1" role="button" tabindex="0" aria-label="Corda A2">
+        <span class="note">A2</span><span class="freq">110.00 Hz</span><span class="wire"></span>
+      </div>
+      <div class="string" data-string="2" role="button" tabindex="0" aria-label="Corda D3">
+        <span class="note">D3</span><span class="freq">146.83 Hz</span><span class="wire"></span>
+      </div>
+      <div class="string" data-string="3" role="button" tabindex="0" aria-label="Corda G3">
+        <span class="note">G3</span><span class="freq">196.00 Hz</span><span class="wire"></span>
+      </div>
+      <div class="string" data-string="4" role="button" tabindex="0" aria-label="Corda B3">
+        <span class="note">B3</span><span class="freq">246.94 Hz</span><span class="wire"></span>
+      </div>
+      <div class="string" data-string="5" role="button" tabindex="0" aria-label="Corda E4">
+        <span class="note">E4</span><span class="freq">329.63 Hz</span><span class="wire"></span>
+      </div>
+    </div>
+
+    <div class="chords" id="chords">
+      <button class="btn chord" type="button" data-chord="E">E</button>
+      <button class="btn chord" type="button" data-chord="A">A</button>
+      <button class="btn chord" type="button" data-chord="D">D</button>
+      <button class="btn chord" type="button" data-chord="G">G</button>
+      <button class="btn chord" type="button" data-chord="C">C</button>
+      <button class="btn chord" type="button" data-chord="Em">Em</button>
+      <button class="btn chord" type="button" data-chord="Am">Am</button>
+      <button class="btn chord" type="button" data-chord="Dm">Dm</button>
+      <button class="btn chord" type="button" data-chord="F">F</button>
+      <button class="btn chord" type="button" data-chord="B7">B7</button>
+    </div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>Saída</h2>
+      <p class="sub">Medidor do que a guitarra está gerando.</p>
+      <div class="meter-wrap">
+        <div class="meter"><div id="meterFill"></div></div>
+        <div class="meter-row"><span id="meterDb">— dBFS</span><span id="meterState" class="status">áudio desligado</span></div>
+      </div>
+      <div class="row" style="margin-top: .8rem;">
+        <label class="hint" style="display:flex; align-items:center; gap:.45rem;">Timbre
+          <select id="tone" class="btn" style="padding:.4rem .5rem;">
+            <option value="clean" selected>Clean</option>
+            <option value="acoustic">Acústico</option>
+            <option value="drive">Overdrive</option>
+            <option value="muted">Abafado</option>
+          </select>
+        </label>
+        <label class="hint" style="display:flex; align-items:center; gap:.45rem;">Volume
+          <input id="volume" type="range" min="0" max="100" value="55">
+        </label>
+      </div>
+      <p class="hint" style="margin-top:.7rem;">O medidor prova que o navegador está gerando som. Para o Tone Scope ouvir, o sinal precisa chegar fisicamente ao line-in.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Como ligar</h2>
+      <ol class="steps">
+        <li><strong>Teste só a captura (sem pedal):</strong> cabo P2 macho-macho da <strong>saída verde</strong> do PC para a <strong>entrada azul</strong> (line-in). Toque as cordas e veja o Tone Scope.</li>
+        <li><strong>Teste com o pedal:</strong> saída verde do PC → <strong>INPUT</strong> do GE100; <strong>OUTPUT/PHONES</strong> do pedal → entrada azul do PC. Toque as cordas e ouça o preset.</li>
+        <li><strong>Sem cabo nenhum:</strong> o som sai pelos alto-falantes/fone; o Tone Scope não captura, mas você confere o timbre.</li>
+      </ol>
+      <div class="warn" style="margin-top:.8rem;"><strong>Volume:</strong> comece com o volume do PC em ~30% e o volume da guitarra em 55%. Se o Tone Scope acusar clipping, abaixe.</div>
+    </section>
+  </div>
+
+  <p class="footer">GE100 Studio · guitarra virtual para teste de sinal · o áudio é gerado no seu navegador, nada é enviado para a internet.</p>
+</div>
+
+<script>
+(() => {
+  const NOTE_FREQ = [82.41, 110.00, 146.83, 196.00, 246.94, 329.63];
+  const CHORDS = {
+    E:  [82.41, 123.47, 164.81, 207.65, 246.94, 329.63],
+    A:  [110.00, 164.81, 220.00, 277.18, 329.63, 440.00],
+    D:  [146.83, 220.00, 293.66, 369.99, 440.00, 587.33],
+    G:  [98.00, 146.83, 196.00, 246.94, 293.66, 392.00],
+    C:  [130.81, 196.00, 261.63, 329.63, 392.00, 523.25],
+    Em: [82.41, 123.47, 164.81, 196.00, 246.94, 329.63],
+    Am: [110.00, 164.81, 220.00, 261.63, 329.63, 440.00],
+    Dm: [146.83, 220.00, 293.66, 349.23, 440.00, 587.33],
+    F:  [87.31, 130.81, 174.61, 220.00, 261.63, 349.23],
+    B7: [123.47, 185.00, 246.94, 293.66, 369.99, 493.88],
+  };
+  const RIFF = [
+    [82.41, 0.00], [82.41, 0.28], [123.47, 0.56], [146.83, 0.84],
+    [164.81, 1.12], [196.00, 1.40], [164.81, 1.68], [123.47, 1.96],
+    [110.00, 2.40], [146.83, 2.68], [164.81, 2.96], [220.00, 3.24],
+  ];
+
+  const refs = {
+    power: document.getElementById('power'),
+    riff: document.getElementById('riff'),
+    guitar: document.getElementById('guitar'),
+    chords: document.getElementById('chords'),
+    tone: document.getElementById('tone'),
+    volume: document.getElementById('volume'),
+    meterFill: document.getElementById('meterFill'),
+    meterDb: document.getElementById('meterDb'),
+    meterState: document.getElementById('meterState'),
+  };
+
+  let ctx = null;
+  let master = null;
+  let analyser = null;
+  let meterData = null;
+  let raf = 0;
+  let riffTimer = 0;
+  let running = false;
+
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function ensureAudio() {
+    if (ctx) return true;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      master = ctx.createGain();
+      master.gain.value = Number(refs.volume.value) / 100 * 0.9;
+      master.connect(ctx.destination);
+
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.5;
+      master.connect(analyser);
+      meterData = new Float32Array(analyser.fftSize);
+
+      running = true;
+      refs.power.textContent = 'Áudio ligado';
+      refs.power.classList.add('is-active');
+      refs.riff.disabled = false;
+      refs.meterState.textContent = 'pronto';
+      refs.meterState.className = 'status is-on';
+      meterLoop();
+      return true;
+    } catch (err) {
+      console.error(err);
+      refs.meterState.textContent = 'erro ao iniciar áudio';
+      return false;
+    }
+  }
+
+  function pluck(freq, when = 0, gain = 0.32) {
+    if (!ensureAudio()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const t0 = ctx.currentTime + when;
+    const duration = 2.4;
+
+    const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * 0.045));
+    const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < noiseLen; i += 1) data[i] = Math.random() * 2 - 1;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = Math.min(1.1, 1 / freq);
+
+    const feedback = ctx.createGain();
+    const tone = refs.tone.value;
+    feedback.gain.value = tone === 'muted' ? 0.93 : tone === 'drive' ? 0.985 : 0.972;
+
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = tone === 'acoustic' ? 9000 : tone === 'drive' ? 3200 : tone === 'muted' ? 900 : 5200;
+    lowpass.Q.value = 0.6;
+
+    const out = ctx.createGain();
+    out.gain.value = gain * (tone === 'drive' ? 1.15 : 1);
+
+    let tail = out;
+    if (tone === 'drive') {
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < curve.length; i += 1) {
+        const x = (i / (curve.length - 1)) * 2 - 1;
+        curve[i] = Math.tanh(x * 3.2);
+      }
+      shaper.curve = curve;
+      shaper.oversample = '2x';
+      out.connect(shaper);
+      tail = shaper;
+    }
+
+    src.connect(delay);
+    delay.connect(lowpass);
+    lowpass.connect(feedback);
+    feedback.connect(delay);
+    lowpass.connect(out);
+    tail.connect(master);
+
+    out.gain.setValueAtTime(out.gain.value, t0);
+    out.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+
+    src.start(t0);
+    src.stop(t0 + 0.06);
+
+    window.setTimeout(() => {
+      try { src.disconnect(); delay.disconnect(); feedback.disconnect(); lowpass.disconnect(); out.disconnect(); if (tail !== out) tail.disconnect(); } catch { /* noop */ }
+    }, (duration + 0.6) * 1000);
+  }
+
+  function strum(freqs, step = 0.045) {
+    freqs.forEach((freq, index) => pluck(freq, index * step, 0.26));
+  }
+
+  function flash(el) {
+    if (!el) return;
+    el.classList.add('is-hit');
+    window.setTimeout(() => el.classList.remove('is-hit'), 130);
+  }
+
+  function playRiff() {
+    if (!ensureAudio()) return;
+    window.clearTimeout(riffTimer);
+    let last = 0;
+    RIFF.forEach(([freq, at]) => {
+      pluck(freq, at, 0.24);
+      last = Math.max(last, at);
+    });
+    refs.riff.disabled = true;
+    refs.riff.textContent = 'Tocando...';
+    riffTimer = window.setTimeout(() => {
+      refs.riff.disabled = false;
+      refs.riff.textContent = 'Tocar riff de teste';
+    }, (last + 2.6) * 1000);
+  }
+
+  function meterLoop() {
+    if (!running || !analyser) return;
+    analyser.getFloatTimeDomainData(meterData);
+    let sum = 0;
+    for (let i = 0; i < meterData.length; i += 1) sum += meterData[i] * meterData[i];
+    const rms = Math.sqrt(sum / meterData.length);
+    const db = 20 * Math.log10(Math.max(rms, 1e-7));
+    const pct = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+    refs.meterFill.style.width = pct.toFixed(1) + '%';
+    refs.meterDb.textContent = db.toFixed(1) + ' dBFS';
+    if (db > -6) {
+      refs.meterState.textContent = 'quase clipping';
+      refs.meterState.className = 'status';
+      refs.meterState.style.color = 'var(--bad)';
+    } else if (db > -40) {
+      refs.meterState.textContent = 'sinal bom';
+      refs.meterState.className = 'status is-on';
+      refs.meterState.style.color = '';
+    } else {
+      refs.meterState.textContent = 'silêncio';
+      refs.meterState.className = 'status';
+      refs.meterState.style.color = '';
+    }
+    raf = requestAnimationFrame(meterLoop);
+  }
+
+  refs.power.addEventListener('click', () => {
+    if (!ensureAudio()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    pluck(NOTE_FREQ[0], 0, 0.18);
+  });
+
+  refs.volume.addEventListener('input', () => {
+    if (master) master.gain.value = Number(refs.volume.value) / 100 * 0.9;
+  });
+
+  refs.guitar.addEventListener('click', (event) => {
+    const string = event.target.closest('[data-string]');
+    if (!string) return;
+    const index = Number(string.dataset.string);
+    pluck(NOTE_FREQ[index], 0, 0.3);
+    flash(string);
+  });
+
+  refs.guitar.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const string = event.target.closest('[data-string]');
+    if (!string) return;
+    event.preventDefault();
+    const index = Number(string.dataset.string);
+    pluck(NOTE_FREQ[index], 0, 0.3);
+    flash(string);
+  });
+
+  refs.chords.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-chord]');
+    if (!btn) return;
+    const chord = CHORDS[btn.dataset.chord];
+    if (chord) strum(chord);
+  });
+
+  refs.riff.addEventListener('click', playRiff);
+
+  // atalhos 1-6 para as cordas
+  document.addEventListener('keydown', (event) => {
+    const n = Number(event.key);
+    if (n >= 1 && n <= 6) {
+      pluck(NOTE_FREQ[n - 1], 0, 0.3);
+      flash(document.querySelector(`[data-string="${n - 1}"]`));
+    }
+  });
+})();
+</script>
+</body>
+</html>
