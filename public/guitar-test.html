@@ -249,6 +249,7 @@
 
   let ctx = null;
   let master = null;
+  let comp = null;
   let analyser = null;
   let meterData = null;
   let raf = 0;
@@ -263,13 +264,29 @@
       ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       master = ctx.createGain();
       master.gain.value = Number(refs.volume.value) / 100 * 0.9;
-      master.connect(ctx.destination);
+
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 10;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.2;
+
+      comp.connect(ctx.destination);
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 70;
+      hp.Q.value = 0.7;
+      master.connect(hp);
+      hp.connect(comp);
 
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.5;
-      master.connect(analyser);
+      comp.connect(analyser);
       meterData = new Float32Array(analyser.fftSize);
+      window.guitarDebug = { ctx, analyser };
 
       running = true;
       refs.power.textContent = 'Áudio ligado';
@@ -286,34 +303,25 @@
     }
   }
 
-  function pluck(freq, when = 0, gain = 0.32) {
+  function pluck(freq, when = 0, gain = 0.3) {
     if (!ensureAudio()) return;
     if (ctx.state === 'suspended') ctx.resume();
     const t0 = ctx.currentTime + when;
-    const duration = 2.4;
-
-    const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * 0.045));
-    const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < noiseLen; i += 1) data[i] = Math.random() * 2 - 1;
-
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-
-    const delay = ctx.createDelay(1.2);
-    delay.delayTime.value = Math.min(1.1, 1 / freq);
-
-    const feedback = ctx.createGain();
     const tone = refs.tone.value;
-    feedback.gain.value = tone === 'muted' ? 0.93 : tone === 'drive' ? 0.985 : 0.972;
 
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = tone === 'acoustic' ? 9000 : tone === 'drive' ? 3200 : tone === 'muted' ? 900 : 5200;
-    lowpass.Q.value = 0.6;
+    // Corda grave soa mais tempo; aguda decai mais rapido.
+    const duration = Math.max(0.9, Math.min(3.4, 3.0 * Math.pow(110 / freq, 0.32)));
 
     const out = ctx.createGain();
     out.gain.value = gain * (tone === 'drive' ? 1.15 : 1);
+
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowpass';
+    body.Q.value = tone === 'drive' ? 1.1 : 0.6;
+    const bright = tone === 'acoustic' ? 6500 : tone === 'drive' ? 2400 : tone === 'muted' ? 750 : 4200;
+    const dark = tone === 'acoustic' ? 1800 : tone === 'drive' ? 700 : tone === 'muted' ? 260 : 800;
+    body.frequency.setValueAtTime(bright, t0);
+    body.frequency.exponentialRampToValueAtTime(dark, t0 + duration * 0.85);
 
     let tail = out;
     if (tone === 'drive') {
@@ -321,34 +329,70 @@
       const curve = new Float32Array(1024);
       for (let i = 0; i < curve.length; i += 1) {
         const x = (i / (curve.length - 1)) * 2 - 1;
-        curve[i] = Math.tanh(x * 3.2);
+        curve[i] = Math.tanh(x * 2.2);
       }
       shaper.curve = curve;
       shaper.oversample = '2x';
       out.connect(shaper);
       tail = shaper;
     }
-
-    src.connect(delay);
-    delay.connect(lowpass);
-    lowpass.connect(feedback);
-    feedback.connect(delay);
-    lowpass.connect(out);
+    body.connect(out);
     tail.connect(master);
 
-    out.gain.setValueAtTime(out.gain.value, t0);
-    out.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+    // Sintese aditiva: harmonicos com decaimento proprio (agudos caem antes).
+    const nodes = [];
+    const count = tone === 'muted' ? 4 : tone === 'drive' ? 12 : 8;
+    const norm = 2.2;
+    for (let n = 1; n <= count; n += 1) {
+      const f = freq * n;
+      if (f > 11000) break;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const hg = ctx.createGain();
+      const amp = (1 / Math.pow(n, 1.35)) / norm;
+      const decay = t0 + duration / (1 + (n - 1) * 0.45);
+      hg.gain.setValueAtTime(0.0001, t0);
+      hg.gain.exponentialRampToValueAtTime(amp, t0 + 0.004 + n * 0.0015);
+      hg.gain.exponentialRampToValueAtTime(0.0001, decay);
+      osc.connect(hg);
+      hg.connect(body);
+      osc.start(t0);
+      osc.stop(decay + 0.05);
+      nodes.push(osc, hg);
+    }
 
-    src.start(t0);
-    src.stop(t0 + 0.06);
+    // Ataque da palheta: clique curto de ruido filtrado.
+    const clickLen = Math.max(1, Math.floor(ctx.sampleRate * 0.012));
+    const buffer = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < clickLen; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / clickLen);
+    const click = ctx.createBufferSource();
+    click.buffer = buffer;
+    const clickFilter = ctx.createBiquadFilter();
+    clickFilter.type = 'bandpass';
+    clickFilter.frequency.value = 2600;
+    clickFilter.Q.value = 0.9;
+    const clickGain = ctx.createGain();
+    clickGain.gain.setValueAtTime(tone === 'muted' ? 0.05 : 0.14, t0);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+    click.connect(clickFilter);
+    clickFilter.connect(clickGain);
+    clickGain.connect(body);
+    click.start(t0);
+    click.stop(t0 + 0.04);
 
     window.setTimeout(() => {
-      try { src.disconnect(); delay.disconnect(); feedback.disconnect(); lowpass.disconnect(); out.disconnect(); if (tail !== out) tail.disconnect(); } catch { /* noop */ }
+      try {
+        nodes.forEach((node) => node.disconnect());
+        click.disconnect(); clickFilter.disconnect(); clickGain.disconnect();
+        body.disconnect(); out.disconnect(); if (tail !== out) tail.disconnect();
+      } catch { /* noop */ }
     }, (duration + 0.6) * 1000);
   }
 
   function strum(freqs, step = 0.045) {
-    freqs.forEach((freq, index) => pluck(freq, index * step, 0.26));
+    freqs.forEach((freq, index) => pluck(freq, index * step, 0.24));
   }
 
   function flash(el) {
@@ -362,7 +406,7 @@
     window.clearTimeout(riffTimer);
     let last = 0;
     RIFF.forEach(([freq, at]) => {
-      pluck(freq, at, 0.24);
+      pluck(freq, at, 0.3);
       last = Math.max(last, at);
     });
     refs.riff.disabled = true;
@@ -402,7 +446,7 @@
   refs.power.addEventListener('click', () => {
     if (!ensureAudio()) return;
     if (ctx.state === 'suspended') ctx.resume();
-    pluck(NOTE_FREQ[0], 0, 0.18);
+    pluck(NOTE_FREQ[0], 0, 0.28);
   });
 
   refs.volume.addEventListener('input', () => {
@@ -413,7 +457,7 @@
     const string = event.target.closest('[data-string]');
     if (!string) return;
     const index = Number(string.dataset.string);
-    pluck(NOTE_FREQ[index], 0, 0.3);
+    pluck(NOTE_FREQ[index], 0, 0.42);
     flash(string);
   });
 
@@ -423,7 +467,7 @@
     if (!string) return;
     event.preventDefault();
     const index = Number(string.dataset.string);
-    pluck(NOTE_FREQ[index], 0, 0.3);
+    pluck(NOTE_FREQ[index], 0, 0.42);
     flash(string);
   });
 
