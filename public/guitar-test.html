@@ -211,6 +211,26 @@
     </section>
   </div>
 
+  <section class="panel" style="margin-top: 1rem;">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <h2>Monitor do pedal (line-in)</h2>
+        <p class="sub">Veja em tempo real o que o GE100 devolve pela saída do pedal.</p>
+      </div>
+      <div class="row">
+        <select id="pedalInput" class="btn" style="padding:.4rem .5rem; max-width: 240px;"></select>
+        <button id="pedalMonitor" class="btn" type="button">Ativar monitor</button>
+      </div>
+    </div>
+    <div class="meter-wrap">
+      <div class="meter"><div id="pedalFill"></div></div>
+      <div class="meter-row"><span id="pedalDb">— dBFS</span><span id="pedalState" class="status">monitor desligado</span></div>
+    </div>
+    <p class="hint" id="pedalHelp" style="margin-top:.6rem;">
+      Ligue a <strong>saída verde</strong> do PC na <strong>entrada INPUT</strong> do pedal (cabo P2→P10) e a <strong>saída do pedal</strong> na <strong>entrada azul</strong> do PC. O monitor só mostra o nível — para ouvir, use fone no pedal ou o "Ouvir este dispositivo" do Windows.
+    </p>
+  </section>
+
   <p class="footer">GE100 Studio · guitarra virtual para teste de sinal · o áudio é gerado no seu navegador, nada é enviado para a internet.</p>
 </div>
 
@@ -479,6 +499,137 @@
   });
 
   refs.riff.addEventListener('click', playRiff);
+
+  const pedal = {
+    input: document.getElementById('pedalInput'),
+    monitor: document.getElementById('pedalMonitor'),
+    fill: document.getElementById('pedalFill'),
+    db: document.getElementById('pedalDb'),
+    state: document.getElementById('pedalState'),
+  };
+
+  let inCtx = null;
+  let inStream = null;
+  let inAnalyser = null;
+  let inData = null;
+  let inRaf = 0;
+  let inRunning = false;
+  let inLastSignal = 0;
+  let inWarned = false;
+
+  const LINE_IN_RE = /line[\s-]?in|entrada de linha/i;
+
+  async function fillPedalInputs() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices.filter((d) => d.kind === 'audioinput');
+      const current = pedal.input.value;
+      pedal.input.innerHTML = '<option value="">Entrada padrão</option>';
+      inputs.forEach((device) => {
+        const opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || 'Dispositivo de áudio';
+        pedal.input.appendChild(opt);
+      });
+      const lineIn = inputs.find((d) => LINE_IN_RE.test(d.label));
+      if (current && inputs.some((d) => d.deviceId === current)) {
+        pedal.input.value = current;
+      } else if (lineIn) {
+        pedal.input.value = lineIn.deviceId;
+      }
+    } catch { /* noop */ }
+  }
+
+  async function startPedalMonitor() {
+    if (inRunning) {
+      stopPedalMonitor();
+      return;
+    }
+    pedal.monitor.disabled = true;
+    pedal.monitor.textContent = 'Abrindo...';
+    try {
+      let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      await fillPedalInputs();
+
+      const lineIn = [...pedal.input.options].find((opt) => LINE_IN_RE.test(opt.textContent));
+      const trackLabel = stream.getAudioTracks()[0]?.label || '';
+      if (lineIn && lineIn.value && !LINE_IN_RE.test(trackLabel)) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { deviceId: { exact: lineIn.value } }
+        });
+        pedal.input.value = lineIn.value;
+      }
+
+      inStream = stream;
+      inCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = inCtx.createMediaStreamSource(stream);
+      inAnalyser = inCtx.createAnalyser();
+      inAnalyser.fftSize = 2048;
+      source.connect(inAnalyser);
+      inData = new Float32Array(inAnalyser.fftSize);
+
+      inRunning = true;
+      inLastSignal = performance.now();
+      inWarned = false;
+      pedal.monitor.disabled = false;
+      pedal.monitor.textContent = 'Parar monitor';
+      pedal.monitor.classList.add('is-active');
+      pedal.state.textContent = 'ouvindo ' + (stream.getAudioTracks()[0]?.label || 'entrada');
+      pedal.state.className = 'status is-on';
+      monitorLoop();
+    } catch (err) {
+      pedal.monitor.disabled = false;
+      pedal.monitor.textContent = 'Ativar monitor';
+      pedal.state.textContent = 'erro: ' + (err?.name || 'falha');
+      pedal.state.className = 'status';
+    }
+  }
+
+  function stopPedalMonitor() {
+    inRunning = false;
+    cancelAnimationFrame(inRaf);
+    if (inStream) inStream.getTracks().forEach((t) => t.stop());
+    if (inCtx) inCtx.close().catch(() => {});
+    inStream = null;
+    inCtx = null;
+    inAnalyser = null;
+    inData = null;
+    pedal.monitor.textContent = 'Ativar monitor';
+    pedal.monitor.classList.remove('is-active');
+    pedal.state.textContent = 'monitor desligado';
+    pedal.state.className = 'status';
+    pedal.fill.style.width = '0%';
+    pedal.db.textContent = '— dBFS';
+  }
+
+  function monitorLoop() {
+    if (!inRunning || !inAnalyser) return;
+    inAnalyser.getFloatTimeDomainData(inData);
+    let sum = 0;
+    for (let i = 0; i < inData.length; i += 1) sum += inData[i] * inData[i];
+    const rms = Math.sqrt(sum / inData.length);
+    const db = 20 * Math.log10(Math.max(rms, 1e-7));
+    pedal.fill.style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)).toFixed(1) + '%';
+    pedal.db.textContent = db.toFixed(1) + ' dBFS';
+    const now = performance.now();
+    if (db > -50) {
+      inLastSignal = now;
+      if (inWarned) {
+        inWarned = false;
+        pedal.state.textContent = 'sinal do pedal';
+        pedal.state.className = 'status is-on';
+      }
+    } else if (!inWarned && now - inLastSignal > 3000) {
+      inWarned = true;
+      pedal.state.textContent = 'sem sinal';
+      pedal.state.className = 'status';
+    }
+    inRaf = requestAnimationFrame(monitorLoop);
+  }
+
+  pedal.monitor.addEventListener('click', startPedalMonitor);
+  fillPedalInputs();
 
   // atalhos 1-6 para as cordas
   document.addEventListener('keydown', (event) => {
