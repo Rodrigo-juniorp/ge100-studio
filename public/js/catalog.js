@@ -86,14 +86,16 @@ export function paramsFor(moduleKey, type) {
       if (type === 'Acoustic A' || type === 'Acoustic B') {
         return [p('Level', 60), p('Tone', 50)];
       }
-      return [p('Volume', 65), p('Gain', 45), p('Tone', 50)];
+      // No pedal: Volume, Tone e Gain (nesta ordem na tela).
+      return [p('Volume', 65), p('Tone', 50), p('Gain', 45)];
     case 'ns':
       return [p('Threshold', 35)];
     case 'eq':
       return [p('160', 50), p('800', 50), p('3.2K', 50)];
     case 'mod':
+      // No pedal: Rate, Depth e Level (Pitch troca Level por Degree).
       if (type === 'Pitch') return [p('Rate', 30), p('Depth', 35), p('Degree', 50)];
-      return [p('Rate', 30), p('Depth', 35)];
+      return [p('Rate', 30), p('Depth', 35), p('Level', 35)];
     case 'dly':
       return [p('Time', 35), p('Feedback', 30), p('Level', 30)];
     case 'rev':

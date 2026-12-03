@@ -184,6 +184,7 @@ export function initPresetLab() {
   syncMeta();
   renderChain();
   renderRecipe();
+  renderParamReference();
 
   initLibrary({ getPreset: () => preset, applyPreset: applyPresetToEditor });
   initAbCompare({ getPreset: () => preset, applyPreset: applyPresetToEditor });
@@ -735,6 +736,10 @@ function renderChain() {
       }).join('')
       : '<p class="param-empty">Sem parâmetros — controlado pelo pedal de expressão.</p>';
 
+    const paramSummary = params.length
+      ? `<p class="param-summary">Parâmetros do pedal: ${params.map((param) => `<b>${escapeHtml(param.name)}</b>`).join(' · ')}</p>`
+      : '<p class="param-summary">Parâmetros do pedal: nenhum — o pedal EXP controla a frequência central.</p>';
+
     const options = meta.types.map((type) => (
       `<option value="${escapeHtml(type)}" ${type === mod.type ? 'selected' : ''}>${escapeHtml(type)}</option>`
     )).join('');
@@ -756,9 +761,35 @@ function renderChain() {
           <label>Tipo</label>
           <select data-type>${options}</select>
         </div>
+        ${paramSummary}
         <div class="params">${paramHtml}</div>
       </div>
     </article>`;
+  }).join('');
+}
+
+function renderParamReference() {
+  const box = document.getElementById('paramReference');
+  if (!box) return;
+
+  box.innerHTML = MODULE_ORDER.map((key) => {
+    const meta = MODULES[key];
+    const rows = meta.types.map((type) => {
+      const params = paramsFor(key, type);
+      const list = params.length
+        ? params.map((param) => `<span class="param-chip">${escapeHtml(param.name)}</span>`).join('')
+        : '<span class="muted">— o pedal EXP controla a frequência central</span>';
+      return `<tr><td><strong>${escapeHtml(type)}</strong></td><td>${list}</td></tr>`;
+    }).join('');
+
+    const open = key === 'mod' || key === 'ds' ? ' open' : '';
+    return `<details class="ref-module"${open}>
+      <summary><b>${meta.label}</b> — ${escapeHtml(meta.title)} <span class="muted">${meta.types.length} tipos</span></summary>
+      <table class="doc-table ref-table">
+        <thead><tr><th>Tipo</th><th>Parâmetros (0–100)</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </details>`;
   }).join('');
 }
 

@@ -39,7 +39,7 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 - O preset atual fica salvo no `localStorage` do navegador.
 - A chave da IA é gravada automaticamente enquanto você digita (e com uma cópia de segurança local), sem exibir o valor: o selo **“Chave salva neste navegador ✓”** confirma a persistência. Ela continua indo apenas do navegador direto ao provedor.
 
-Os nomes de parâmetros seguem o manual e o uso conhecido do GE100; os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
+Os nomes de parâmetros seguem o manual e a tela do GE100: cada tipo de efeito tem o seu conjunto (ex.: Chorus = Rate, Depth, Level; drives do DS = Volume, Tone, Gain; AMP = Level, Gain, Low, High). O card do módulo mostra esses nomes acima dos sliders, e a aba **Guia** traz a tabela completa por tipo. Os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
 
 ### 2. Tone Scope
 
