@@ -6,6 +6,7 @@ import {
   TEMPLATES,
   applyTemplate,
   normalizePreset,
+  EQ_DB_RANGE,
 } from './catalog.js';
 
 const SETTINGS_KEY = 'ge100-studio:ai-settings:v1';
@@ -202,7 +203,7 @@ const PROFILES = [
       ds: { type: 'Vintage OD', enabled: true, params: { Volume: 70, Gain: 38, Tone: 58 } },
       amp: { type: 'British 800', enabled: true, params: { Level: 62, Gain: 64, Low: 55, High: 62 } },
       ns: { type: 'Noise Gate', enabled: true, params: { Threshold: 32 } },
-      eq: { type: '3-Band EQ', enabled: true, params: { 160: 55, 800: 60, '3.2K': 62 } },
+      eq: { type: '3-Band EQ', enabled: true, params: { 160: 1, 800: 2, '3.2K': 3 } },
       mod: { enabled: false },
       dly: { type: 'Analog', enabled: true, params: { Time: 35, Feedback: 25, Level: 20 } },
       rev: { type: 'Room', enabled: true, params: { Decay: 32, Level: 22 } },
@@ -220,7 +221,7 @@ const PROFILES = [
       ds: { type: 'Metal Club', enabled: true, params: { Volume: 64, Gain: 48, Tone: 62 } },
       amp: { type: 'USA Black', enabled: true, params: { Level: 60, Gain: 70, Low: 40, High: 65 } },
       ns: { enabled: true, params: { Threshold: 48 } },
-      eq: { enabled: true, params: { 160: 42, 800: 58, '3.2K': 64 } },
+      eq: { enabled: true, params: { 160: -2, 800: 2, '3.2K': 3 } },
       mod: { enabled: false },
       dly: { type: 'Digital', enabled: true, params: { Time: 42, Feedback: 28, Level: 26 } },
       rev: { type: 'Church', enabled: true, params: { Decay: 74, Level: 36 } },
@@ -238,7 +239,7 @@ const PROFILES = [
       ds: { type: 'Metal Man', enabled: true, params: { Volume: 65, Gain: 55, Tone: 60 } },
       amp: { type: 'USA Black', enabled: true, params: { Level: 60, Gain: 78, Low: 42, High: 66 } },
       ns: { enabled: true, params: { Threshold: 52 } },
-      eq: { enabled: true, params: { 160: 40, 800: 52, '3.2K': 66 } },
+      eq: { enabled: true, params: { 160: -2, 800: 0, '3.2K': 4 } },
       mod: { enabled: false },
       dly: { enabled: false },
       rev: { type: 'Hall', enabled: true, params: { Decay: 28, Level: 12 } },
@@ -256,7 +257,7 @@ const PROFILES = [
       ds: { type: 'Face Fuzz', enabled: true, params: { Volume: 62, Gain: 58, Tone: 58 } },
       amp: { type: 'British 30', enabled: true, params: { Level: 60, Gain: 58, Low: 52, High: 60 } },
       ns: { enabled: false },
-      eq: { enabled: true, params: { 160: 52, 800: 58, '3.2K': 60 } },
+      eq: { enabled: true, params: { 160: 0, 800: 2, '3.2K': 2 } },
       mod: { type: 'Phaser', enabled: true, params: { Rate: 28, Depth: 35 } },
       dly: { type: 'Analog', enabled: true, params: { Time: 38, Feedback: 30, Level: 24 } },
       rev: { type: 'Room', enabled: true, params: { Decay: 42, Level: 28 } },
@@ -274,7 +275,7 @@ const PROFILES = [
       ds: { type: 'Blink Drive', enabled: true, params: { Volume: 68, Gain: 48, Tone: 52 } },
       amp: { type: 'British 800', enabled: true, params: { Level: 62, Gain: 68, Low: 52, High: 56 } },
       ns: { enabled: true, params: { Threshold: 36 } },
-      eq: { enabled: true, params: { 160: 52, 800: 56, '3.2K': 54 } },
+      eq: { enabled: true, params: { 160: 0, 800: 1, '3.2K': 1 } },
       mod: { enabled: false },
       dly: { enabled: false },
       rev: { type: 'Room', enabled: true, params: { Decay: 26, Level: 18 } },
@@ -292,7 +293,7 @@ const PROFILES = [
       ds: { type: 'Tube Drive', enabled: true, params: { Volume: 66, Gain: 28, Tone: 55 } },
       amp: { type: 'British 30', enabled: true, params: { Level: 62, Gain: 52, Low: 48, High: 54 } },
       ns: { enabled: false },
-      eq: { enabled: true, params: { 160: 48, 800: 62, '3.2K': 54 } },
+      eq: { enabled: true, params: { 160: 0, 800: 3, '3.2K': 1 } },
       mod: { enabled: false },
       dly: { type: 'Analog', enabled: false },
       rev: { type: 'Room', enabled: true, params: { Decay: 30, Level: 20 } },
@@ -310,7 +311,7 @@ const PROFILES = [
       ds: { enabled: false },
       amp: { type: 'Jazz Clean', enabled: true, params: { Level: 58, Gain: 22, Low: 48, High: 48 } },
       ns: { enabled: false },
-      eq: { enabled: true, params: { 160: 48, 800: 58, '3.2K': 40 } },
+      eq: { enabled: true, params: { 160: 0, 800: 2, '3.2K': -2 } },
       mod: { type: 'Chorus', enabled: true, params: { Rate: 12, Depth: 42 } },
       dly: { type: 'Tape Echo', enabled: true, params: { Time: 52, Feedback: 42, Level: 32 } },
       rev: { type: 'Mod', enabled: true, params: { Decay: 62, Level: 32 } },
@@ -402,18 +403,18 @@ function applyModifiers(preset, description, notes, { skipTone = false } = {}) {
     }
 
     if (has(/muito brilhante|super agudo|bem claro|muito claro/)) {
-      eq['3.2K'] = Math.min(100, eq['3.2K'] + 10);
+      eq['3.2K'] = Math.min(EQ_DB_RANGE, eq['3.2K'] + 2);
       amp.High = Math.min(100, amp.High + 8);
       notes.push('mais presença nos agudos');
     } else if (has(/escuro|abafado|sombrio|quente|suave/)) {
-      eq['3.2K'] = Math.max(0, eq['3.2K'] - 10);
+      eq['3.2K'] = Math.max(-EQ_DB_RANGE, eq['3.2K'] - 2);
       amp.High = Math.max(0, amp.High - 8);
       amp.Low = Math.min(100, amp.Low + 5);
       notes.push('agudos cortados para um timbre mais escuro');
     }
 
     if (has(/muito grave|gordo|encorpado|grosso/)) {
-      eq['160'] = Math.min(100, eq['160'] + 10);
+      eq['160'] = Math.min(EQ_DB_RANGE, eq['160'] + 2);
       amp.Low = Math.min(100, amp.Low + 8);
       notes.push('graves reforçados');
     }
@@ -516,7 +517,11 @@ function catalogDescription() {
     lines.push(`${key} (${meta.title}): ${meta.types.join(' | ')}`);
     const groups = new Map();
     for (const type of meta.types) {
-      const names = paramsFor(key, type).map((param) => param.name).join(', ') || 'nenhum';
+      const names = paramsFor(key, type)
+        .map((param) => (param.unit
+          ? `${param.name} [${param.min}..${param.max} ${param.unit}]`
+          : param.name))
+        .join(', ') || 'nenhum';
       if (!groups.has(names)) groups.set(names, []);
       groups.get(names).push(type);
     }
@@ -536,7 +541,7 @@ function buildMessages(description, currentPreset, videoHint = '', audioHint = '
     'Responda APENAS com um objeto JSON válido, sem markdown e sem texto fora do JSON.',
     'Formato exato: {"name":"...","exp":"...","explanation":"...","modules":{"fx":{"type":"...","enabled":true,"params":{"...":50}},"ds":{...},"amp":{...},"ns":{...},"eq":{...},"mod":{...},"dly":{...},"rev":{...}}}',
     'Use somente os 8 módulos e os tipos do catálogo. Não invente tipos nem parâmetros.',
-    'Valores de parâmetro: inteiros de 0 a 100.',
+    'Valores de parâmetro: inteiros de 0 a 100. Exceção: o EQ (160, 800, 3.2K) usa dB inteiros de -12 a +12; 0 = plano, positivo realça e negativo corta.',
     'name: até 12 caracteres, maiúsculas, sem acentos, sem símbolos — será digitado no display do pedal.',
     'exp: VOLUME, WAH, GAIN, MOD, REVERB, OCTAVE UP ou OCTAVE DOWN.',
     'explanation: 1 a 3 frases em português explicando as escolhas.',

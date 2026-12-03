@@ -2,6 +2,7 @@
 // Mede o espectro em 6 bandas, centroide espectral e dinâmica (crest factor).
 
 import { clamp } from './ui.js';
+import { EQ_DB_RANGE } from './catalog.js';
 
 export const ANALYSIS_BANDS = [
   { key: 'low', label: 'Grave', range: [60, 160] },
@@ -256,15 +257,16 @@ export function applyAudioAnalysis(preset, a) {
   preset.modules.eq.enabled = true;
   amp.Low = clamp(Math.round(50 + lowDiff * 2.1), 0, 100);
   amp.High = clamp(Math.round(52 + airDiff * 1.9), 0, 100);
-  eq['160'] = clamp(Math.round(50 + lowDiff * 2.4), 0, 100);
-  eq['800'] = clamp(Math.round(50 - lowDiff * 0.6), 0, 100);
-  eq['3.2K'] = clamp(Math.round(50 + presenceDiff * 2.3), 0, 100);
+  // EQ no pedal é em dB (-12..+12), com 0 = plano.
+  eq['160'] = clamp(Math.round(lowDiff * 0.58), -EQ_DB_RANGE, EQ_DB_RANGE);
+  eq['800'] = clamp(Math.round(-lowDiff * 0.15), -EQ_DB_RANGE, EQ_DB_RANGE);
+  eq['3.2K'] = clamp(Math.round(presenceDiff * 0.55), -EQ_DB_RANGE, EQ_DB_RANGE);
 
   if (a.centroid > 2200) {
-    eq['3.2K'] = clamp(eq['3.2K'] + 6, 0, 100);
+    eq['3.2K'] = clamp(eq['3.2K'] + 1, -EQ_DB_RANGE, EQ_DB_RANGE);
     amp.High = clamp(amp.High + 5, 0, 100);
   } else if (a.centroid < 800) {
-    eq['3.2K'] = clamp(eq['3.2K'] - 6, 0, 100);
+    eq['3.2K'] = clamp(eq['3.2K'] - 1, -EQ_DB_RANGE, EQ_DB_RANGE);
     amp.High = clamp(amp.High - 5, 0, 100);
   }
 

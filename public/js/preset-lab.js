@@ -7,6 +7,8 @@ import {
   normalizePreset,
   buildRecipe,
   buildRecipeText,
+  clampParamValue,
+  formatParamValue,
 } from './catalog.js';
 import { toast, download, escapeHtml, debounce, slugify, clamp } from './ui.js';
 import { initLibrary } from './library.js';
@@ -185,6 +187,8 @@ export function initPresetLab() {
   renderChain();
   renderRecipe();
   renderParamReference();
+  // Grava já normalizado: presets antigos em 0-100 viram dB uma única vez.
+  savePreset();
 
   initLibrary({ getPreset: () => preset, applyPreset: applyPresetToEditor });
   initAbCompare({ getPreset: () => preset, applyPreset: applyPresetToEditor });
@@ -724,20 +728,21 @@ function renderChain() {
 
     const paramHtml = params.length
       ? params.map((param) => {
-        const value = mod.params[param.name] ?? param.default;
+        const value = clampParamValue(param, mod.params[param.name] ?? param.default);
+        const label = formatParamValue(param, value);
         return `<div class="param">
           <div class="param-top">
             <span class="param-name">${escapeHtml(param.name)}</span>
-            <span class="param-value">${value}</span>
+            <span class="param-value">${escapeHtml(label)}</span>
           </div>
-          <input type="range" min="0" max="100" step="1" value="${value}"
+          <input type="range" min="${param.min}" max="${param.max}" step="${param.step}" value="${value}"
                  data-param="${escapeHtml(param.name)}" aria-label="${escapeHtml(param.name)}">
         </div>`;
       }).join('')
       : '<p class="param-empty">Sem parâmetros — controlado pelo pedal de expressão.</p>';
 
     const paramSummary = params.length
-      ? `<p class="param-summary">Parâmetros do pedal: ${params.map((param) => `<b>${escapeHtml(param.name)}</b>`).join(' · ')}</p>`
+      ? `<p class="param-summary">Parâmetros do pedal: ${params.map((param) => `<b>${escapeHtml(param.name)}</b>`).join(' · ')}${key === 'eq' ? ' <span class="muted">(em dB — 0 = plano)</span>' : ''}</p>`
       : '<p class="param-summary">Parâmetros do pedal: nenhum — o pedal EXP controla a frequência central.</p>';
 
     const options = meta.types.map((type) => (
@@ -782,11 +787,16 @@ function renderParamReference() {
       return `<tr><td><strong>${escapeHtml(type)}</strong></td><td>${list}</td></tr>`;
     }).join('');
 
-    const open = key === 'mod' || key === 'ds' ? ' open' : '';
+    const open = key === 'eq' || key === 'mod' || key === 'ds' ? ' open' : '';
+    const header = key === 'eq' ? 'Parâmetros (dB: −12 a +12)' : 'Parâmetros (0–100)';
+    const note = key === 'eq'
+      ? '<p class="ref-note">No pedal o EQ é em dB: <b>0 = plano</b>, positivo realça e negativo corta a banda.</p>'
+      : '';
     return `<details class="ref-module"${open}>
       <summary><b>${meta.label}</b> — ${escapeHtml(meta.title)} <span class="muted">${meta.types.length} tipos</span></summary>
+      ${note}
       <table class="doc-table ref-table">
-        <thead><tr><th>Tipo</th><th>Parâmetros (0–100)</th></tr></thead>
+        <thead><tr><th>Tipo</th><th>${header}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </details>`;
@@ -831,7 +841,7 @@ function onChainChange(event) {
     const next = {};
     for (const param of paramsFor(key, type)) {
       const current = mod.params?.[param.name];
-      next[param.name] = Number.isFinite(Number(current)) ? Number(current) : param.default;
+      next[param.name] = clampParamValue(param, Number.isFinite(Number(current)) ? current : param.default);
     }
     mod.params = next;
     renderChain();
@@ -845,12 +855,13 @@ function onParamInput(event) {
   if (!card) return;
   const key = card.dataset.module;
   const name = event.target.dataset.param;
-  const value = Number(event.target.value);
+  const param = paramsFor(key, preset.modules[key].type).find((item) => item.name === name);
+  const value = clampParamValue(param, event.target.value);
 
   preset.modules[key].params[name] = value;
 
   const valueEl = event.target.closest('.param')?.querySelector('.param-value');
-  if (valueEl) valueEl.textContent = String(value);
+  if (valueEl) valueEl.textContent = formatParamValue(param, value);
 
   commit({ recipe: true });
 }
@@ -994,7 +1005,7 @@ function renderGuide() {
     const mod = preset.modules[step];
     const params = paramsFor(step, mod.type);
     const paramChips = params.map((param) => (
-      `<span>${escapeHtml(param.name)} <b>${mod.params[param.name] ?? param.default}</b></span>`
+      `<span>${escapeHtml(param.name)} <b>${escapeHtml(formatParamValue(param, mod.params[param.name] ?? param.default, { unit: true }))}</b></span>`
     )).join('');
 
     refs.guideBody.innerHTML = `

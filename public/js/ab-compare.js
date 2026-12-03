@@ -1,4 +1,4 @@
-import { MODULE_ORDER, MODULES, normalizePreset } from './catalog.js';
+import { MODULE_ORDER, MODULES, normalizePreset, paramsFor, formatParamValue } from './catalog.js';
 import { toast, escapeHtml } from './ui.js';
 
 const STORAGE_KEY = 'ge100-studio:ab:v1';
@@ -152,11 +152,13 @@ function render() {
       const diff = va !== vb;
       if (diff) anyParamDiff = true;
       if (onlyDiff && !diff) continue;
+      const param = paramsFor(key, ma.type).find((item) => item.name === name)
+        || paramsFor(key, mb.type).find((item) => item.name === name);
 
       paramRows.push(`<tr class="${diff ? 'is-diff' : ''}">
         <td class="ab-param-name">${escapeHtml(name)}</td>
-        <td>${va ?? '—'}</td>
-        <td>${vb ?? '—'}</td>
+        <td>${va === undefined ? '—' : escapeHtml(formatParamValue(param, va))}</td>
+        <td>${vb === undefined ? '—' : escapeHtml(formatParamValue(param, vb))}</td>
       </tr>`);
     }
 

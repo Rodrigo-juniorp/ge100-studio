@@ -27,7 +27,7 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 
 ### 1. Preset Lab
 
-- Monte a cadeia **FX → DS → AMP → NS → EQ → MOD → DLY → REV** com sliders de 0–100.
+- Monte a cadeia **FX → DS → AMP → NS → EQ → MOD → DLY → REV** com sliders de 0-100 (o EQ usa dB, de -12 a +12).
 - Templates prontos: Clean, Blues, Rock, Metal, Lead, Ambient, Punk, Gospel, Djent, Surf, Funk, Country e Acoustic.
 - Gera a **receita passo a passo** para programar no pedal, com nome, slot U01–U80 e alvo do pedal de expressão.
 - **Modo programação**: guia o usuário módulo por módulo (MODE, VALUE, PATCH ▼ e valores), com barra de progresso e checkpoints salvos no navegador.
@@ -39,7 +39,7 @@ Também funciona com `npm start` (se o npm estiver liberado no PowerShell).
 - O preset atual fica salvo no `localStorage` do navegador.
 - A chave da IA é gravada automaticamente enquanto você digita (e com uma cópia de segurança local), sem exibir o valor: o selo **“Chave salva neste navegador ✓”** confirma a persistência. Ela continua indo apenas do navegador direto ao provedor.
 
-Os nomes de parâmetros seguem o manual e a tela do GE100: cada tipo de efeito tem o seu conjunto (ex.: Chorus = Rate, Depth, Level; drives do DS = Volume, Tone, Gain; AMP = Level, Gain, Low, High). O card do módulo mostra esses nomes acima dos sliders, e a aba **Guia** traz a tabela completa por tipo. Os ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
+Os nomes de parâmetros seguem o manual e a tela do GE100: cada tipo de efeito tem o seu conjunto (ex.: Chorus = Rate, Depth, Level; drives do DS = Volume, Tone, Gain; AMP = Level, Gain, Low, High). O card do módulo mostra esses nomes acima dos sliders, e a aba **Guia** traz a tabela completa por tipo. No **EQ** os valores são em **dB (−12 a +12)**, como no pedal: **0 = plano**, positivo realça e negativo corta. Os demais ranges 0–100 são uma aproximação de edição — confira no display do pedal ao programar.
 
 ### 2. Tone Scope
 
