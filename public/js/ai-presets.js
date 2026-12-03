@@ -138,7 +138,7 @@ export function describeVideo(info) {
   if (!info) return '';
   const title = info.title || 'Vídeo sem título';
   const channel = info.author ? ` — canal ${info.author}` : '';
-  return `Vídeo identificado: "${title}"${channel} (título/canal; o som só entra se você capturar a aba ou carregar um arquivo).`;
+  return `Vídeo identificado: "${title}"${channel} (título/canal; use “Analisar som do vídeo” para medir o áudio ou carregue um arquivo).`;
 }
 
 // Descobre o player embutido do link informado.
@@ -156,7 +156,7 @@ export function videoEmbed(rawUrl) {
   if (host === 'youtu.be') {
     const id = url.pathname.split('/').filter(Boolean)[0] || '';
     if (/^[\w-]{11}$/.test(id)) {
-      return { provider: 'youtube', id, embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0` };
+      return { provider: 'youtube', id, embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0&enablejsapi=1` };
     }
     return null;
   }
@@ -166,7 +166,7 @@ export function videoEmbed(rawUrl) {
     let id = url.searchParams.get('v') || '';
     if (!id && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) id = parts[1] || '';
     if (/^[\w-]{11}$/.test(id)) {
-      return { provider: 'youtube', id, embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0` };
+      return { provider: 'youtube', id, embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0&enablejsapi=1` };
     }
     return null;
   }
@@ -174,7 +174,7 @@ export function videoEmbed(rawUrl) {
   if (host === 'vimeo.com' || host === 'player.vimeo.com') {
     const id = url.pathname.split('/').filter(Boolean).find((part) => /^\d+$/.test(part));
     if (id) {
-      return { provider: 'vimeo', id, embedUrl: `https://player.vimeo.com/video/${id}` };
+      return { provider: 'vimeo', id, embedUrl: `https://player.vimeo.com/video/${id}?api=1` };
     }
     return null;
   }

@@ -53,8 +53,12 @@
         </div>
         <label class="field ai-video-field" for="aiVideoUrl">Link do vídeo (opcional)</label>
         <input id="aiVideoUrl" class="ai-video-input" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=...">
-        <p class="hint-inline ai-video-hint">Assista ao vídeo aqui e leia título/canal. Para usar o som real, carregue um arquivo ou capture o áudio da aba — o app não baixa vídeos do YouTube.</p>
+        <p class="hint-inline ai-video-hint">Assista ao vídeo aqui. Clique em “Analisar som do vídeo e aplicar” para o app medir o áudio da aba e montar o efeito — o app não baixa vídeos do YouTube.</p>
         <div id="aiVideoPlayer" class="ai-video-player" hidden></div>
+        <div id="aiVideoActions" class="row row-wrap" hidden>
+          <button id="aiVideoAnalyze" class="btn" type="button">Analisar som do vídeo e aplicar</button>
+          <span class="hint-inline">Assista no player e clique aqui. O Chrome pergunta qual aba compartilhar: escolha esta e marque “compartilhar áudio da aba”.</span>
+        </div>
         <div class="ai-media">
           <div class="ai-media-head">
             <strong>Análise de áudio</strong>

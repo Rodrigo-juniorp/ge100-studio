@@ -99,6 +99,8 @@ export function initPresetLab() {
   refs.aiKeyHelp = document.getElementById('aiKeyHelp');
   refs.aiVideoUrl = document.getElementById('aiVideoUrl');
   refs.aiVideoPlayer = document.getElementById('aiVideoPlayer');
+  refs.aiVideoActions = document.getElementById('aiVideoActions');
+  refs.aiVideoAnalyze = document.getElementById('aiVideoAnalyze');
   refs.aiMediaFile = document.getElementById('aiMediaFile');
   refs.aiCaptureAudio = document.getElementById('aiCaptureAudio');
   refs.aiAnalyzeAudio = document.getElementById('aiAnalyzeAudio');
@@ -232,6 +234,7 @@ function setupMediaTools() {
   refs.aiVideoUrl.addEventListener('blur', () => renderVideoPlayer());
   refs.aiMediaFile.addEventListener('change', onMediaFile);
   refs.aiCaptureAudio.addEventListener('click', onCaptureAudio);
+  refs.aiVideoAnalyze.addEventListener('click', onVideoAnalyze);
   refs.aiAnalyzeAudio.addEventListener('click', () => {
     if (audioBlob) runAnalysis(audioBlob, audioLabel);
   });
@@ -262,6 +265,8 @@ function clearAudio() {
   } else {
     refs.aiVideoPlayer.hidden = true;
     refs.aiVideoPlayer.innerHTML = '';
+    if (refs.aiVideoActions) refs.aiVideoActions.hidden = true;
+    if (refs.aiVideoAnalyze) refs.aiVideoAnalyze.disabled = true;
   }
 
   setMediaStatus('Nenhum áudio analisado ainda.');
@@ -290,17 +295,27 @@ function showLocalPlayer(blob, name = '') {
   refs.aiVideoPlayer.innerHTML = isVideo
     ? `<video controls preload="metadata" src="${escapeHtml(localMediaUrl)}"></video>`
     : `<audio controls preload="metadata" src="${escapeHtml(localMediaUrl)}"></audio>`;
+  if (refs.aiVideoActions) refs.aiVideoActions.hidden = false;
+  if (refs.aiVideoAnalyze) refs.aiVideoAnalyze.disabled = false;
 }
 
 function renderVideoPlayer() {
   const box = refs.aiVideoPlayer;
   if (!box) return;
 
+  const syncActions = () => {
+    if (refs.aiVideoActions) refs.aiVideoActions.hidden = box.hidden;
+    if (refs.aiVideoAnalyze) refs.aiVideoAnalyze.disabled = box.hidden;
+  };
+
   const url = refs.aiVideoUrl.value.trim();
   if (!url) {
     if (!localMediaUrl) {
       box.hidden = true;
       box.innerHTML = '';
+      syncActions();
+    } else {
+      syncActions();
     }
     return;
   }
@@ -313,6 +328,7 @@ function renderVideoPlayer() {
       allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
       referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
     box.hidden = false;
+    syncActions();
     return;
   }
 
@@ -321,6 +337,8 @@ function renderVideoPlayer() {
     box.innerHTML = `<div class="ai-video-fallback">Este site não permite player embutido.
       <a href="${escapeHtml(embed.url)}" target="_blank" rel="noopener">Abrir o vídeo em outra aba</a>.</div>`;
     box.hidden = false;
+    if (refs.aiVideoActions) refs.aiVideoActions.hidden = true;
+    if (refs.aiVideoAnalyze) refs.aiVideoAnalyze.disabled = true;
     return;
   }
 
@@ -328,6 +346,7 @@ function renderVideoPlayer() {
     box.hidden = true;
     box.innerHTML = '';
   }
+  syncActions();
 }
 
 function formatBytes(bytes) {
@@ -366,6 +385,80 @@ async function onCaptureAudio() {
     refs.aiCaptureAudio.disabled = false;
     refs.aiCaptureAudio.textContent = 'Capturar áudio da aba';
   }
+}
+
+async function onVideoAnalyze() {
+  const button = refs.aiVideoAnalyze;
+  const embed = videoEmbed(refs.aiVideoUrl.value.trim());
+
+  if (!embed?.embedUrl && !localMediaUrl) {
+    toast('Cole um link do YouTube/Vimeo ou carregue um arquivo para analisar.', 'error');
+    refs.aiVideoUrl.focus();
+    return;
+  }
+
+  // Arquivo local: usa o áudio já carregado.
+  if (!embed?.embedUrl) {
+    if (!audioAnalysis && audioBlob) await runAnalysis(audioBlob, audioLabel || 'arquivo');
+    if (audioAnalysis) {
+      await generatePreset();
+      toast('Efeito aplicado a partir do áudio analisado.', 'success');
+    } else {
+      toast('Carregue o arquivo de novo e tente outra vez.', 'error');
+    }
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Preparando...';
+
+  try {
+    setMediaStatus('Dê play no vídeo. Abrindo o seletor de aba — escolha ESTA aba e marque “compartilhar áudio da aba”.');
+    startEmbeddedPlayback();
+    await wait(1200);
+    button.textContent = 'Gravando 10 s...';
+    const blob = await captureTabAudio(10, (message) => setMediaStatus(message));
+    capturedBlob = blob;
+    refs.aiDownloadCapture.hidden = false;
+    refs.aiMediaActions.hidden = false;
+    await runAnalysis(blob, 'som do vídeo');
+
+    if (audioAnalysis) {
+      await generatePreset();
+      setMediaStatus('Som do vídeo analisado e efeito aplicado. Confira a receita e o nome para salvar no pedal.', 'ok');
+      toast('Efeito do vídeo aplicado — confira a receita para salvar no pedal.', 'success');
+    } else {
+      toast('Não consegui medir o som. Dê play no vídeo, aumente o volume e tente de novo.', 'error');
+    }
+  } catch (err) {
+    setMediaStatus(err?.message || String(err), 'error');
+    toast('Análise do vídeo não concluída.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Analisar som do vídeo e aplicar';
+  }
+}
+
+function startEmbeddedPlayback() {
+  const box = refs.aiVideoPlayer;
+  const iframe = box?.querySelector('iframe');
+  if (iframe?.contentWindow) {
+    const src = iframe.getAttribute('src') || '';
+    const post = (payload) => iframe.contentWindow.postMessage(JSON.stringify(payload), '*');
+    if (src.includes('youtube')) post({ event: 'command', func: 'playVideo', args: [] });
+    else if (src.includes('vimeo')) post({ method: 'play' });
+    return true;
+  }
+  const media = box?.querySelector('video, audio');
+  if (media) {
+    media.play().catch(() => {});
+    return true;
+  }
+  return false;
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function runAnalysis(blob, label) {
@@ -464,7 +557,7 @@ function refreshAiProvider() {
   refs.aiKey.value = aiSettings.key;
   updateKeyStatus();
 
-  const videoNote = ' O link do vídeo mostra o player e lê título/canal; o áudio só entra pela captura da aba ou por um arquivo carregado.';
+  const videoNote = ' O link do vídeo mostra o player e lê título/canal; use “Analisar som do vídeo e aplicar” para medir o áudio com um clique.';
   if (!online) {
     refs.aiKeyHelp.innerHTML = 'Modo offline: reconhece artistas e estilos conhecidos e monta o preset por regras, sem internet e sem chave.' + videoNote;
   } else if (!needsKey) {
