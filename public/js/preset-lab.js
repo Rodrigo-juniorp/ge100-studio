@@ -8,18 +8,27 @@ import {
   buildRecipe,
   buildRecipeText,
 } from './catalog.js';
-import { toast, download, escapeHtml, debounce, slugify } from './ui.js';
+import { toast, download, escapeHtml, debounce, slugify, clamp } from './ui.js';
 import { initLibrary } from './library.js';
 import { initAbCompare } from './ab-compare.js';
 import {
   AI_PROVIDERS,
   fetchVideoInfo,
   describeVideo,
+  videoEmbed,
   generateLocal,
   generateRemote,
   loadAiSettings,
   saveAiSettings,
 } from './ai-presets.js';
+import {
+  ANALYSIS_BANDS,
+  analyzeAudioBlob,
+  applyAudioAnalysis,
+  captureTabAudio,
+  describeAnalysis,
+  analysisToJson,
+} from './audio-analysis.js';
 
 const STORAGE_KEY = 'ge100-studio:preset:v1';
 const GUIDE_KEY = 'ge100-studio:guide:v1';
@@ -29,8 +38,14 @@ let preset = loadPreset();
 let guideIndex = 0;
 let guideDone = new Set();
 let aiSettings = loadAiSettings();
+let audioAnalysis = null;
+let audioBlob = null;
+let audioLabel = '';
+let capturedBlob = null;
+let localMediaUrl = '';
 
 const scheduleRecipe = debounce(() => renderRecipe(), 280);
+const scheduleVideoPlayer = debounce(() => renderVideoPlayer(), 350);
 
 function loadPreset() {
   try {
@@ -83,6 +98,16 @@ export function initPresetLab() {
   refs.aiKeyStatus = document.getElementById('aiKeyStatus');
   refs.aiKeyHelp = document.getElementById('aiKeyHelp');
   refs.aiVideoUrl = document.getElementById('aiVideoUrl');
+  refs.aiVideoPlayer = document.getElementById('aiVideoPlayer');
+  refs.aiMediaFile = document.getElementById('aiMediaFile');
+  refs.aiCaptureAudio = document.getElementById('aiCaptureAudio');
+  refs.aiAnalyzeAudio = document.getElementById('aiAnalyzeAudio');
+  refs.aiMediaStatus = document.getElementById('aiMediaStatus');
+  refs.aiMediaBars = document.getElementById('aiMediaBars');
+  refs.aiMediaActions = document.getElementById('aiMediaActions');
+  refs.aiDownloadAnalysis = document.getElementById('aiDownloadAnalysis');
+  refs.aiDownloadCapture = document.getElementById('aiDownloadCapture');
+  refs.aiClearAudio = document.getElementById('aiClearAudio');
   refs.aiPrompt = document.getElementById('aiPrompt');
   refs.aiGenerate = document.getElementById('aiGenerate');
   refs.aiResult = document.getElementById('aiResult');
@@ -196,7 +221,213 @@ function setupAiGenerator() {
     });
   });
 
+  setupMediaTools();
   refreshAiProvider();
+}
+
+/* ---------- player e análise de áudio ---------- */
+
+function setupMediaTools() {
+  refs.aiVideoUrl.addEventListener('input', scheduleVideoPlayer);
+  refs.aiVideoUrl.addEventListener('blur', () => renderVideoPlayer());
+  refs.aiMediaFile.addEventListener('change', onMediaFile);
+  refs.aiCaptureAudio.addEventListener('click', onCaptureAudio);
+  refs.aiAnalyzeAudio.addEventListener('click', () => {
+    if (audioBlob) runAnalysis(audioBlob, audioLabel);
+  });
+  refs.aiDownloadAnalysis.addEventListener('click', downloadAnalysis);
+  refs.aiDownloadCapture.addEventListener('click', () => {
+    if (!capturedBlob) return;
+    download('ge100-audio-da-aba.webm', capturedBlob, capturedBlob.type || 'audio/webm');
+    toast('Gravação capturada salva em .webm.', 'success');
+  });
+  refs.aiClearAudio.addEventListener('click', clearAudio);
+  renderVideoPlayer();
+}
+
+function clearAudio() {
+  audioAnalysis = null;
+  audioBlob = null;
+  audioLabel = '';
+  capturedBlob = null;
+  refs.aiMediaBars.innerHTML = '';
+  refs.aiMediaActions.hidden = true;
+  refs.aiDownloadCapture.hidden = true;
+  refs.aiAnalyzeAudio.disabled = true;
+  refs.aiAnalyzeAudio.textContent = 'Analisar novamente';
+  clearLocalMedia();
+
+  if (refs.aiVideoUrl.value.trim()) {
+    renderVideoPlayer();
+  } else {
+    refs.aiVideoPlayer.hidden = true;
+    refs.aiVideoPlayer.innerHTML = '';
+  }
+
+  setMediaStatus('Nenhum áudio analisado ainda.');
+}
+
+function setMediaStatus(text, state = '') {
+  if (!refs.aiMediaStatus) return;
+  refs.aiMediaStatus.textContent = text;
+  refs.aiMediaStatus.classList.toggle('is-ok', state === 'ok');
+  refs.aiMediaStatus.classList.toggle('is-error', state === 'error');
+}
+
+function clearLocalMedia() {
+  if (localMediaUrl) {
+    URL.revokeObjectURL(localMediaUrl);
+    localMediaUrl = '';
+  }
+}
+
+function showLocalPlayer(blob, name = '') {
+  clearLocalMedia();
+  localMediaUrl = URL.createObjectURL(blob);
+  const isVideo = (blob.type || '').startsWith('video')
+    || /\.(mp4|webm|mov|mkv|m4v)$/i.test(name);
+  refs.aiVideoPlayer.hidden = false;
+  refs.aiVideoPlayer.innerHTML = isVideo
+    ? `<video controls preload="metadata" src="${escapeHtml(localMediaUrl)}"></video>`
+    : `<audio controls preload="metadata" src="${escapeHtml(localMediaUrl)}"></audio>`;
+}
+
+function renderVideoPlayer() {
+  const box = refs.aiVideoPlayer;
+  if (!box) return;
+
+  const url = refs.aiVideoUrl.value.trim();
+  if (!url) {
+    if (!localMediaUrl) {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
+    return;
+  }
+
+  const embed = videoEmbed(url);
+  if (embed?.embedUrl) {
+    clearLocalMedia();
+    const label = embed.provider === 'youtube' ? 'YouTube' : 'Vimeo';
+    box.innerHTML = `<iframe src="${escapeHtml(embed.embedUrl)}" title="Player do vídeo (${label})" loading="lazy"
+      allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    box.hidden = false;
+    return;
+  }
+
+  if (embed?.url) {
+    clearLocalMedia();
+    box.innerHTML = `<div class="ai-video-fallback">Este site não permite player embutido.
+      <a href="${escapeHtml(embed.url)}" target="_blank" rel="noopener">Abrir o vídeo em outra aba</a>.</div>`;
+    box.hidden = false;
+    return;
+  }
+
+  if (!localMediaUrl) {
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`;
+  return `${bytes} B`;
+}
+
+async function onMediaFile() {
+  const file = refs.aiMediaFile.files?.[0];
+  if (!file) return;
+
+  refs.aiVideoUrl.value = '';
+  showLocalPlayer(file, file.name);
+  setMediaStatus(`Carregado: ${file.name} (${formatBytes(file.size)}). Analisando...`);
+  refs.aiMediaFile.value = '';
+  await runAnalysis(file, file.name);
+}
+
+async function onCaptureAudio() {
+  refs.aiCaptureAudio.disabled = true;
+  refs.aiCaptureAudio.textContent = 'Capturando...';
+  setMediaStatus('Preparando a captura...');
+
+  try {
+    const blob = await captureTabAudio(8, (message) => setMediaStatus(message));
+    capturedBlob = blob;
+    refs.aiDownloadCapture.hidden = false;
+    refs.aiMediaActions.hidden = false;
+    setMediaStatus('Captura concluída. Analisando o áudio...');
+    await runAnalysis(blob, 'gravação da aba');
+  } catch (err) {
+    setMediaStatus(err?.message || String(err), 'error');
+    toast('Captura de áudio não concluída.', 'error');
+  } finally {
+    refs.aiCaptureAudio.disabled = false;
+    refs.aiCaptureAudio.textContent = 'Capturar áudio da aba';
+  }
+}
+
+async function runAnalysis(blob, label) {
+  audioBlob = blob;
+  audioLabel = label || 'áudio';
+  refs.aiAnalyzeAudio.disabled = true;
+  refs.aiAnalyzeAudio.textContent = 'Analisando...';
+  setMediaStatus(`Analisando ${audioLabel}...`);
+
+  try {
+    const analysis = await analyzeAudioBlob(blob);
+    audioAnalysis = analysis;
+    renderAnalysisBars(analysis);
+    refs.aiMediaActions.hidden = false;
+    refs.aiDownloadAnalysis.disabled = false;
+    setMediaStatus(`${describeAnalysis(analysis)} Clique em “Gerar e aplicar” para montar o preset com esse áudio.`, 'ok');
+    toast('Áudio analisado — gere o preset para aplicar os ajustes.', 'success');
+  } catch (err) {
+    audioAnalysis = null;
+    refs.aiMediaBars.innerHTML = '';
+    refs.aiMediaActions.hidden = !capturedBlob;
+    setMediaStatus(`Falha na análise: ${err?.message || err}`, 'error');
+    toast('Não foi possível analisar o áudio.', 'error');
+  } finally {
+    refs.aiAnalyzeAudio.disabled = !audioBlob;
+    refs.aiAnalyzeAudio.textContent = 'Analisar novamente';
+  }
+}
+
+function renderAnalysisBars(analysis) {
+  const rows = ANALYSIS_BANDS.map((band, index) => {
+    const rel = analysis.bandsRel[index];
+    const width = clamp(Math.round(100 + rel * 6), 4, 100);
+    return `<div class="band-row">
+      <span>${band.label}</span>
+      <div class="band-track"><div class="band-fill" style="width:${width}%"></div></div>
+      <span class="band-value">${rel.toFixed(0)}</span>
+    </div>`;
+  }).join('');
+
+  refs.aiMediaBars.innerHTML = `${rows}
+    <div class="ai-analysis-meta">Centroide ${Math.round(analysis.centroid)} Hz ·
+      crest ${analysis.crest.toFixed(1)} dB · RMS ${analysis.rmsDb.toFixed(1)} dBFS ·
+      ${analysis.duration.toFixed(1)} s</div>`;
+}
+
+function downloadAnalysis() {
+  if (!audioAnalysis) return;
+  const payload = {
+    app: 'GE100 Studio',
+    generatedAt: new Date().toISOString(),
+    source: audioLabel,
+    audio: analysisToJson(audioAnalysis),
+    preset: {
+      name: preset.name,
+      slot: preset.slot,
+      exp: preset.exp,
+      modules: preset.modules,
+    },
+  };
+  download(`ge100-analise-${slugify(preset.name)}.json`, JSON.stringify(payload, null, 2));
+  toast('Análise baixada em JSON.', 'success');
 }
 
 // A chave é salva enquanto o usuário digita, não só quando o campo perde o foco.
@@ -233,7 +464,7 @@ function refreshAiProvider() {
   refs.aiKey.value = aiSettings.key;
   updateKeyStatus();
 
-  const videoNote = ' Se houver link de vídeo, usamos só o título e o canal, nunca o áudio.';
+  const videoNote = ' O link do vídeo mostra o player e lê título/canal; o áudio só entra pela captura da aba ou por um arquivo carregado.';
   if (!online) {
     refs.aiKeyHelp.innerHTML = 'Modo offline: reconhece artistas e estilos conhecidos e monta o preset por regras, sem internet e sem chave.' + videoNote;
   } else if (!needsKey) {
@@ -254,6 +485,9 @@ function renderAiResult(result, videoNote = '') {
     : `IA usada: ${AI_PROVIDERS[result.source]?.label || result.source}${result.model ? ` · ${result.model}` : ''}`;
   const name = result.name || preset.name;
   const videoLine = videoNote ? `<div class="ai-video-info">${escapeHtml(videoNote)}</div>` : '';
+  const audioLine = audioAnalysis
+    ? `<div class="ai-video-info">${escapeHtml(describeAnalysis(audioAnalysis))}</div>`
+    : '';
   const attemptedLine = result.attempted
     ? `<div class="ai-video-info">Tentativa: ${escapeHtml(AI_PROVIDERS[result.attempted]?.label || result.attempted)} — falhou; resultado final veio do modo offline.</div>`
     : '';
@@ -261,6 +495,7 @@ function renderAiResult(result, videoNote = '') {
     <div class="ai-source">${escapeHtml(used)}</div>
     ${attemptedLine}
     ${videoLine}
+    ${audioLine}
     <div class="ai-name-row">
       <span>Nome para salvar no pedal:</span>
       <strong>${escapeHtml(name)}</strong>
@@ -279,11 +514,13 @@ async function onAiResultClick(event) {
 
 async function generatePreset() {
   const videoUrl = refs.aiVideoUrl.value.trim();
-  const description = refs.aiPrompt.value.trim()
-    || (videoUrl ? 'Crie o efeito de guitarra do vídeo' : '');
+  const typed = refs.aiPrompt.value.trim();
+  const description = typed
+    || (videoUrl ? 'Crie o efeito de guitarra do vídeo' : '')
+    || (audioAnalysis ? 'Crie o efeito de guitarra do áudio analisado' : '');
 
   if (!description) {
-    toast('Descreva o som ou informe um link de vídeo.', 'error');
+    toast('Descreva o som, informe um link de vídeo ou analise um áudio.', 'error');
     refs.aiPrompt.focus();
     return;
   }
@@ -292,6 +529,13 @@ async function generatePreset() {
 
   let videoNote = '';
   let videoHint = '';
+  let videoTitle = '';
+  const audioSeed = audioAnalysis ? audioNameSeed(audioAnalysis) : '';
+  const audioHint = audioAnalysis
+    ? `${describeAnalysis(audioAnalysis)} Bandas relativas ao pico: ${ANALYSIS_BANDS
+      .map((band, index) => `${band.key} ${audioAnalysis.bandsRel[index].toFixed(1)} dB`)
+      .join(', ')}.`
+    : '';
 
   refs.aiGenerate.disabled = true;
   refs.aiGenerate.textContent = 'Gerando...';
@@ -302,16 +546,19 @@ async function generatePreset() {
   try {
     if (videoUrl) {
       try {
-        videoNote = describeVideo(await fetchVideoInfo(videoUrl));
+        const info = await fetchVideoInfo(videoUrl);
+        videoNote = describeVideo(info);
+        videoTitle = info?.title || '';
       } catch (err) {
         videoNote = `Link informado, mas não consegui ler o título (${err?.message || String(err)}).`;
       }
       videoHint = videoNote;
     }
 
+    const nameSeed = typed || videoTitle || audioSeed;
     let result;
     if (aiSettings.provider === 'local') {
-      result = generateLocal(description, preset, videoHint);
+      result = generateLocal(description, preset, videoHint, nameSeed);
     } else {
       result = await generateRemote(description, {
         provider: aiSettings.provider,
@@ -319,8 +566,15 @@ async function generatePreset() {
         key: aiSettings.key.trim(),
         currentPreset: preset,
         videoHint,
+        audioHint,
+        nameHint: nameSeed,
       });
     }
+
+    if (audioAnalysis) {
+      applyAudioAnalysis(result.preset, audioAnalysis);
+    }
+
     applyPresetToEditor(result.preset);
     renderAiResult(result, videoNote);
     toast(`Preset "${result.name || preset.name}" gerado — nome pronto para salvar no pedal.`, 'success');
@@ -330,7 +584,8 @@ async function generatePreset() {
       toast('Não foi possível gerar o preset.', 'error');
     } else {
       const reason = err?.message || String(err);
-      const fallback = generateLocal(description, preset, videoHint);
+      const fallback = generateLocal(description, preset, videoHint, typed || videoTitle || audioSeed);
+      if (audioAnalysis) applyAudioAnalysis(fallback.preset, audioAnalysis);
       fallback.name = fallback.name || preset.name;
       fallback.attempted = aiSettings.provider;
       fallback.explanation = `IA indisponível (${reason}). Usei o gerador offline: ${fallback.explanation}`;
@@ -342,6 +597,14 @@ async function generatePreset() {
     refs.aiGenerate.disabled = false;
     refs.aiGenerate.textContent = 'Gerar e aplicar';
   }
+}
+
+// Nome curto derivado das medidas reais quando o usuário não escreveu nada.
+function audioNameSeed(a) {
+  const air = (a.bandsRel[4] + a.bandsRel[5]) / 2;
+  if (air > 3) return 'Tom brilhante';
+  if (a.bandsRel[0] > 4) return 'Tom grave';
+  return 'Tom medio';
 }
 
 function applyPresetToEditor(raw) {

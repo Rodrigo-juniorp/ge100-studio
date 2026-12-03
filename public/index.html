@@ -53,7 +53,28 @@
         </div>
         <label class="field ai-video-field" for="aiVideoUrl">Link do vídeo (opcional)</label>
         <input id="aiVideoUrl" class="ai-video-input" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=...">
-        <p class="hint-inline ai-video-hint">Lemos apenas título e canal do vídeo — não acessamos o áudio.</p>
+        <p class="hint-inline ai-video-hint">Assista ao vídeo aqui e leia título/canal. Para usar o som real, carregue um arquivo ou capture o áudio da aba — o app não baixa vídeos do YouTube.</p>
+        <div id="aiVideoPlayer" class="ai-video-player" hidden></div>
+        <div class="ai-media">
+          <div class="ai-media-head">
+            <strong>Análise de áudio</strong>
+            <span class="hint-inline">Tudo local: o áudio não sai do seu navegador. Melhor resultado com um trecho só de guitarra.</span>
+          </div>
+          <div class="row row-wrap">
+            <label class="btn file-btn">Carregar áudio/vídeo
+              <input id="aiMediaFile" type="file" accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.mp4,.webm" hidden>
+            </label>
+            <button id="aiCaptureAudio" class="btn" type="button">Capturar áudio da aba</button>
+            <button id="aiAnalyzeAudio" class="btn" type="button" disabled>Analisar novamente</button>
+          </div>
+          <p id="aiMediaStatus" class="hint-inline" aria-live="polite">Nenhum áudio analisado ainda.</p>
+          <div id="aiMediaBars" class="ai-media-bars"></div>
+          <div id="aiMediaActions" class="row row-wrap" hidden>
+            <button id="aiDownloadAnalysis" class="btn small" type="button">Baixar análise (JSON)</button>
+            <button id="aiDownloadCapture" class="btn small" type="button" hidden>Baixar gravação (.webm)</button>
+            <button id="aiClearAudio" class="btn small" type="button">Limpar áudio</button>
+          </div>
+        </div>
         <textarea id="aiPrompt" rows="2" placeholder="Descreva o timbre: estilo, artista, brilho, distorção, reverb, delay, wah..."></textarea>
         <div class="row row-wrap" style="margin-top:.6rem;">
           <button id="aiGenerate" class="btn primary" type="button">Gerar e aplicar</button>
